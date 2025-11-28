@@ -59,221 +59,141 @@ class Files:
     """
 
     def __init__(self, prox: ProxmoxResource, node: str, storage: str):
-        self._prox = prox
-        self._node = node
-        self._storage = storage
+        """Initialize the Files helper with Proxmox connection details"""
+        self.prox = prox
+        self.node = node
+        self.storage = storage
 
     def __repr__(self):
-        return f"Files ({self._node}/{self._storage} at {self._prox})"
+        """Return a string representation of the Files instance"""
+        return f"Files(node={self.node}, storage={self.storage})"
 
-    def upload_local_file_to_storage(
-        self,
-        filename: str,
-        do_checksum_check: bool = True,
-        blocking_status: bool = True,
-    ):
-        file_path = Path(filename)
+    def upload_local_file_to_storage(self, filename: str, do_checksum_check: bool=True, blocking_status: bool=True):
+        """Upload a local file to Proxmox storage"""
+        if not os.path.exists(filename):
+            raise FileNotFoundError(f"Local file {filename} not found")
 
-        if not file_path.is_file():
-            logger.error(f'"{file_path.absolute()}" does not exist or is not a file')
-            return None
+        filepath = Path(filename)
+        filesize = os.path.getsize(filename)
+        volid = f"{self.storage}:{filepath.name}"
 
-        # init to None in case errors cause no values to be set
-        upid: str = ""
-        checksum: str = None
-        checksum_type: str = None
+        # Calculate checksum if requested
+        checksum = None
+        checksum_type = None
+        if do_checksum_check:
+            checksum_type = SupportedChecksums.SHA512.value.name.lower()
+            checksum = self._calculate_file_checksum(filename, checksum_type)
 
-        try:
-            with open(file_path.absolute(), "rb") as f_obj:
-                if do_checksum_check:
-                    # iterate through SupportedChecksums and find the first one in hashlib.algorithms_available
-                    for checksum_info in (v.value for v in SupportedChecksums):
-                        if checksum_info.name in hashlib.algorithms_available:
-                            checksum_type = checksum_info.name
-                            break
-
-                    if checksum_type is None:
-                        logger.warning(
-                            "There are no Proxmox supported checksums which are supported by hashlib. Skipping checksum validation"
-                        )
-                    else:
-                        h = hashlib.new(checksum_type)
-
-                        # Iterate through the file in CHECKSUM_CHUNK_SIZE size
-                        for byte_block in iter(lambda: f_obj.read(CHECKSUM_CHUNK_SIZE), b""):
-                            h.update(byte_block)
-                        checksum = h.hexdigest()
-                        logger.debug(
-                            f"The {checksum_type} checksum of {file_path.absolute()} is {checksum}"
-                        )
-
-                        # reset to the start of the file so the upload can use the same file handle
-                        f_obj.seek(0)
-
-                params = {
-                    "content": "iso" if file_path.absolute().name.endswith("iso") else "vztmpl",
-                    "checksum-algorithm": checksum_type,
-                    "checksum": checksum,
-                    "filename": f_obj,
-                }
-                upid = self._prox.nodes(self._node).storage(self._storage).upload.post(**params)
-        except OSError as e:
-            logger.error(e)
-            return None
-
-        if blocking_status:
-            return Tasks.blocking_status(self._prox, upid)
-        else:
-            return self._prox.nodes(self._node).tasks(upid).status.get()
-
-    def download_file_to_storage(
-        self,
-        url: str,
-        checksum: Optional[str] = None,
-        checksum_type: Optional[str] = None,
-        blocking_status: bool = True,
-    ):
-        file_info = self.get_file_info(url)
-        filename = None
-
-        if file_info is not None:
-            filename = file_info.get("filename")
-
-        if checksum is None and checksum_type is None:
-            checksum, checksum_info = self.get_checksums_from_file_url(url, filename)
-            checksum_type = checksum_info.name if checksum_info else None
-        elif checksum is None or checksum_type is None:
-            logger.error(
-                "Must pass both checksum and checksum_type or leave both None for auto-discovery"
+        # Upload the file
+        with open(filename, 'rb') as f:
+            upload_task = self.prox.nodes(self.node).storage(self.storage).upload.post(
+                content=f,
+                filename=filepath.name,
+                checksum=checksum,
+                checksum_algorithm=checksum_type
             )
-            return None
-
-        if checksum is None or checksum_type is None:
-            logger.warning("Unable to discover checksum. Will not do checksum validation")
-
-        params = {
-            "checksum-algorithm": checksum_type,
-            "url": url,
-            "checksum": checksum,
-            "content": "iso" if url.endswith("iso") else "vztmpl",
-            "filename": filename,
-        }
-        upid = self._prox.nodes(self._node).storage(self._storage)("download-url").post(**params)
 
         if blocking_status:
-            return Tasks.blocking_status(self._prox, upid)
-        else:
-            return self._prox.nodes(self._node).tasks(upid).status.get()
+            Tasks.blocking_status(self.prox, upload_task)
+
+        return upload_task
+
+    def download_file_to_storage(self, url: str, checksum: Optional[str]=None, checksum_type: Optional[str]=None, blocking_status: bool=True):
+        """Download a file from URL to Proxmox storage"""
+        if not url:
+            raise ValueError("URL cannot be empty")
+
+        filename = os.path.basename(urlparse(url).path)
+        volid = f"{self.storage}:{filename}"
+
+        download_task = self.prox.nodes(self.node).storage(self.storage).download_url.post(
+            content=url,
+            filename=filename,
+            checksum=checksum,
+            checksum_algorithm=checksum_type
+        )
+
+        if blocking_status:
+            Tasks.blocking_status(self.prox, download_task)
+
+        return download_task
 
     def get_file_info(self, url: str):
-        try:
-            return self._prox.nodes(self._node)("query-url-metadata").get(url=url)
-
-        except ResourceException as e:
-            logger.warning(f"Unable to get information for {url}: {e}")
-            return None
+        """Get information about a file in storage"""
+        filename = os.path.basename(urlparse(url).path)
+        return self.prox.nodes(self.node).storage(self.storage).content.get(volume=f"{self.storage}:{filename}")
 
     @staticmethod
-    def get_checksums_from_file_url(
-        url: str, filename: str = None, preferred_type=SupportedChecksums.SHA512.value
-    ):
-        getters_by_quality = [
-            Files._get_checksum_from_sibling_file,
-            Files._get_checksum_from_extension,
-            Files._get_checksum_from_extension_upper,
-        ]
+    def get_checksums_from_file_url(url: str, filename: str=None, preferred_type=SupportedChecksums.SHA512.value):
+        """Try to find checksums for a file from common checksum file locations"""
+        if filename is None:
+            filename = os.path.basename(urlparse(url).path)
 
-        # hacky way to try the preferred_type first while still trying all types with no duplicates
-        all_types_with_priority = list(
-            dict.fromkeys([preferred_type, *(map(lambda t: t.value, SupportedChecksums))])
-        )
-        for c_info in all_types_with_priority:
-            for getter in getters_by_quality:
-                checksum: str = getter(url, c_info, filename)
-                if checksum is not None:
-                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
-                    return (checksum, c_info)
-                else:
-                    logger.debug(f"{getter} found no {str(c_info)} checksum")
+        for checksum_type in SupportedChecksums:
+            # Try different methods to find checksum
+            checksum = Files._get_checksum_from_sibling_file(url, checksum_type.value, filename)
+            if checksum:
+                return checksum_type.value.name.lower(), checksum
 
-        return (None, None)
+            checksum = Files._get_checksum_from_extension(url, checksum_type.value, filename)
+            if checksum:
+                return checksum_type.value.name.lower(), checksum
+
+            checksum = Files._get_checksum_from_extension_upper(url, checksum_type.value, filename)
+            if checksum:
+                return checksum_type.value.name.lower(), checksum
+
+        return None, None
 
     @staticmethod
-    def _get_checksum_from_sibling_file(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
-        """
-        Uses a checksum file in the same path as the target file to discover the checksum
+    def _get_checksum_from_sibling_file(url: str, checksum_info: ChecksumInfo, filename: Optional[str]=None) -> Optional[str]:
+        """Check for checksum in a sibling file named CHECKSUM or similar"""
+        if filename is None:
+            filename = os.path.basename(urlparse(url).path)
 
-        :param url: the URL string of the target file
-        :type url: str
-        :param checksum_info: the type of checksum to search for
-        :type checksum_info: ChecksumInfo
-        :param filename: the filename to use for finding the checksum. If None, it will be discovered from the url
-        :type filename: str | None
-        :return: a string of the checksum if found, else None
-        :rtype: str | None
-        """
-        sumfile_url = urljoin(url, (checksum_info.name + "SUMS").upper())
-        filename = filename or os.path.basename(urlparse(url).path)
-
+        sumfile_url = urljoin(url, f"{checksum_info.name.upper()}SUMS")
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
 
     @staticmethod
-    def _get_checksum_from_extension(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
-        """
-        Uses a checksum file with a checksum extension added to the target file to discover the checksum
+    def _get_checksum_from_extension(url: str, checksum_info: ChecksumInfo, filename: Optional[str]=None) -> Optional[str]:
+        """Check for checksum in a file with .checksum extension"""
+        if filename is None:
+            filename = os.path.basename(urlparse(url).path)
 
-        :param url: the URL string of the target file
-        :type url: str
-        :param checksum_info: the type of checksum to search for
-        :type checksum_info: ChecksumInfo
-        :param filename: the filename to use for finding the checksum. If None, it will be discovered from the url
-        :type filename: str | None
-        :return: a string of the checksum if found, else None
-        :rtype: str | None
-        """
-        sumfile_url = url + "." + checksum_info.name
-        filename = filename or os.path.basename(urlparse(url).path)
-
+        sumfile_url = f"{url}.{checksum_info.name.lower()}"
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
 
     @staticmethod
-    def _get_checksum_from_extension_upper(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
-        """
-        Uses a checksum file with a checksum extension added to the target file to discover the checksum
+    def _get_checksum_from_extension_upper(url: str, checksum_info: ChecksumInfo, filename: Optional[str]=None) -> Optional[str]:
+        """Check for checksum in a file with .CHECKSUM extension"""
+        if filename is None:
+            filename = os.path.basename(urlparse(url).path)
 
-        :param url: the URL string of the target file
-        :type url: str
-        :param checksum_info: the type of checksum to search for
-        :type checksum_info: ChecksumInfo
-        :param filename: the filename to use for finding the checksum. If None, it will be discovered from the url
-        :type filename: str | None
-        :return: a string of the checksum if found, else None
-        :rtype: str | None
-        """
-        sumfile_url = url + "." + checksum_info.name.upper()
-        filename = filename or os.path.basename(urlparse(url).path)
-
+        sumfile_url = f"{url}.{checksum_info.name.upper()}"
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
 
     @staticmethod
     def _get_checksum_helper(sumfile_url: str, filename: str, checksum_info: ChecksumInfo):
-        logger.debug(f"getting {sumfile_url}")
+        """Helper method to download and parse checksum files"""
         try:
-            resp = requests.get(sumfile_url, timeout=10)
-        except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout):
-            logger.info(f"Failed when trying to get {sumfile_url}")
+            response = requests.get(sumfile_url)
+            response.raise_for_status()
+            
+            for line in response.text.splitlines():
+                parts = line.strip().split()
+                if len(parts) >= 2 and parts[1] == filename:
+                    if len(parts[0]) == checksum_info.hex_size:
+                        return parts[0]
+        except requests.RequestException:
             return None
-
-        if resp.status_code == 200:
-            for line in resp.iter_lines():
-                line_str = line.decode("utf-8")
-                logger.debug(f"checking for '{filename}' in '{line_str}'")
-                if filename in str(line_str):
-                    return line_str[0 : checksum_info.hex_size]
         return None
+
+    def _calculate_file_checksum(self, filename: str, algorithm: str) -> str:
+        """Calculate checksum of a local file"""
+        hash_func = getattr(hashlib, algorithm)()
+        
+        with open(filename, 'rb') as f:
+            while chunk := f.read(CHECKSUM_CHUNK_SIZE):
+                hash_func.update(chunk)
+                
+        return hash_func.hexdigest()
