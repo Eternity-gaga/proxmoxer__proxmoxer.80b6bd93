@@ -58,7 +58,22 @@ class OpenSSHSession(CommandBaseSession):
         return ret.stdout, ret.stderr
 
     def upload_file_obj(self, file_obj, remote_path):
-        self.ssh_client.scp((file_obj,), target=remote_path)
+        """Upload a file-like object to remote_path using SCP"""
+        import tempfile
+        import os
+    
+        # Create a temporary file to store the file_obj contents
+        with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
+            # Write the contents of file_obj to the temporary file
+            tmp_file.write(file_obj.read())
+            tmp_file_path = tmp_file.name
+    
+        try:
+            # Use SCP to upload the temporary file to remote_path
+            self.ssh_client.scp(tmp_file_path, remote_path)
+        finally:
+            # Clean up the temporary file
+            os.unlink(tmp_file_path)
 
 
 class Backend(CommandBaseBackend):
