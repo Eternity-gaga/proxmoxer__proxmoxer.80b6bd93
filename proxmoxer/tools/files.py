@@ -63,9 +63,6 @@ class Files:
         self._node = node
         self._storage = storage
 
-    def __repr__(self):
-        return f"Files ({self._node}/{self._storage} at {self._prox})"
-
     def upload_local_file_to_storage(
         self,
         filename: str,
@@ -172,31 +169,6 @@ class Files:
         except ResourceException as e:
             logger.warning(f"Unable to get information for {url}: {e}")
             return None
-
-    @staticmethod
-    def get_checksums_from_file_url(
-        url: str, filename: str = None, preferred_type=SupportedChecksums.SHA512.value
-    ):
-        getters_by_quality = [
-            Files._get_checksum_from_sibling_file,
-            Files._get_checksum_from_extension,
-            Files._get_checksum_from_extension_upper,
-        ]
-
-        # hacky way to try the preferred_type first while still trying all types with no duplicates
-        all_types_with_priority = list(
-            dict.fromkeys([preferred_type, *(map(lambda t: t.value, SupportedChecksums))])
-        )
-        for c_info in all_types_with_priority:
-            for getter in getters_by_quality:
-                checksum: str = getter(url, c_info, filename)
-                if checksum is not None:
-                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
-                    return (checksum, c_info)
-                else:
-                    logger.debug(f"{getter} found no {str(c_info)} checksum")
-
-        return (None, None)
 
     @staticmethod
     def _get_checksum_from_sibling_file(
