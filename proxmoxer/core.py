@@ -183,6 +183,10 @@ class ProxmoxResource:
 
 
 class ProxmoxAPI(ProxmoxResource):
+
+    def __repr__(self):
+        dest = getattr(self._backend, "target", self._store.get("base_url"))
+        return f"ProxmoxAPI ({self._backend_name} backend for {dest})"
     def __init__(self, host=None, backend="https", service="PVE", **kwargs):
         super().__init__(**kwargs)
         service = service.upper()
@@ -215,10 +219,6 @@ class ProxmoxAPI(ProxmoxResource):
             "session": self._backend.get_session(),
             "serializer": self._backend.get_serializer(),
         }
-
-    def __repr__(self):
-        dest = getattr(self._backend, "target", self._store.get("base_url"))
-        return f"ProxmoxAPI ({self._backend_name} backend for {dest})"
 
     def get_tokens(self):
         """Return the auth and csrf tokens.
