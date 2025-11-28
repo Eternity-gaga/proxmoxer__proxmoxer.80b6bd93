@@ -52,7 +52,18 @@ class CommandBaseSession:
         self.sudo = sudo
 
     def _exec(self, cmd):
-        raise NotImplementedError()
+        """Execute the given command and return (stdout, stderr) as bytes.
+    
+        Args:
+            cmd: List of command and arguments to execute.
+        
+        Returns:
+            Tuple of (stdout, stderr) as bytes.
+        
+        Raises:
+            NotImplementedError: This is a base class that requires implementation.
+        """
+        raise NotImplementedError("Command execution not implemented in base class")
 
     # noinspection PyUnusedLocal
     def request(self, method, url, data=None, params=None, headers=None):
