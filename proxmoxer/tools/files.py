@@ -174,29 +174,41 @@ class Files:
             return None
 
     @staticmethod
-    def get_checksums_from_file_url(
-        url: str, filename: str = None, preferred_type=SupportedChecksums.SHA512.value
-    ):
-        getters_by_quality = [
-            Files._get_checksum_from_sibling_file,
-            Files._get_checksum_from_extension,
-            Files._get_checksum_from_extension_upper,
-        ]
+    def get_checksums_from_file_url(url: str, filename: str=None,
+        preferred_type=SupportedChecksums.SHA512.value):
+        """Try to find checksums for a given file URL by checking common checksum file locations
+    
+        Args:
+            url: URL of the file to find checksums for
+            filename: Optional filename to look for in checksum files
+            preferred_type: Preferred checksum type to try first (default: SHA512)
+    
+        Returns:
+            tuple: (checksum string, ChecksumInfo object) if found, (None, None) otherwise
+        """
+        # Try preferred type first
+        checksum = Files._get_checksum_from_sibling_file(url, preferred_type, filename)
+        if checksum is None:
+            checksum = Files._get_checksum_from_extension(url, preferred_type, filename)
+        if checksum is None:
+            checksum = Files._get_checksum_from_extension_upper(url, preferred_type, filename)
+        if checksum is not None:
+            return checksum, preferred_type
 
-        # hacky way to try the preferred_type first while still trying all types with no duplicates
-        all_types_with_priority = list(
-            dict.fromkeys([preferred_type, *(map(lambda t: t.value, SupportedChecksums))])
-        )
-        for c_info in all_types_with_priority:
-            for getter in getters_by_quality:
-                checksum: str = getter(url, c_info, filename)
-                if checksum is not None:
-                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
-                    return (checksum, c_info)
-                else:
-                    logger.debug(f"{getter} found no {str(c_info)} checksum")
+        # If preferred type not found, try all supported types in order
+        for checksum_type in (v.value for v in SupportedChecksums):
+            if checksum_type == preferred_type:
+                continue  # already tried this one
+        
+            checksum = Files._get_checksum_from_sibling_file(url, checksum_type, filename)
+            if checksum is None:
+                checksum = Files._get_checksum_from_extension(url, checksum_type, filename)
+            if checksum is None:
+                checksum = Files._get_checksum_from_extension_upper(url, checksum_type, filename)
+            if checksum is not None:
+                return checksum, checksum_type
 
-        return (None, None)
+        return None, None
 
     @staticmethod
     def _get_checksum_from_sibling_file(
