@@ -241,9 +241,8 @@ class Files:
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
 
     @staticmethod
-    def _get_checksum_from_extension_upper(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
+    def _get_checksum_from_extension_upper(url: str, checksum_info:
+        ChecksumInfo, filename: Optional[str]=None) ->Optional[str]:
         """
         Uses a checksum file with a checksum extension added to the target file to discover the checksum
 
