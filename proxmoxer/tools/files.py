@@ -177,11 +177,6 @@ class Files:
     def get_checksums_from_file_url(
         url: str, filename: str = None, preferred_type=SupportedChecksums.SHA512.value
     ):
-        getters_by_quality = [
-            Files._get_checksum_from_sibling_file,
-            Files._get_checksum_from_extension,
-            Files._get_checksum_from_extension_upper,
-        ]
 
         # hacky way to try the preferred_type first while still trying all types with no duplicates
         all_types_with_priority = list(
