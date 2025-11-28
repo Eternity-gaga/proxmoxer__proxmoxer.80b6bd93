@@ -83,44 +83,6 @@ class Files:
         checksum: str = None
         checksum_type: str = None
 
-        try:
-            with open(file_path.absolute(), "rb") as f_obj:
-                if do_checksum_check:
-                    # iterate through SupportedChecksums and find the first one in hashlib.algorithms_available
-                    for checksum_info in (v.value for v in SupportedChecksums):
-                        if checksum_info.name in hashlib.algorithms_available:
-                            checksum_type = checksum_info.name
-                            break
-
-                    if checksum_type is None:
-                        logger.warning(
-                            "There are no Proxmox supported checksums which are supported by hashlib. Skipping checksum validation"
-                        )
-                    else:
-                        h = hashlib.new(checksum_type)
-
-                        # Iterate through the file in CHECKSUM_CHUNK_SIZE size
-                        for byte_block in iter(lambda: f_obj.read(CHECKSUM_CHUNK_SIZE), b""):
-                            h.update(byte_block)
-                        checksum = h.hexdigest()
-                        logger.debug(
-                            f"The {checksum_type} checksum of {file_path.absolute()} is {checksum}"
-                        )
-
-                        # reset to the start of the file so the upload can use the same file handle
-                        f_obj.seek(0)
-
-                params = {
-                    "content": "iso" if file_path.absolute().name.endswith("iso") else "vztmpl",
-                    "checksum-algorithm": checksum_type,
-                    "checksum": checksum,
-                    "filename": f_obj,
-                }
-                upid = self._prox.nodes(self._node).storage(self._storage).upload.post(**params)
-        except OSError as e:
-            logger.error(e)
-            return None
-
         if blocking_status:
             return Tasks.blocking_status(self._prox, upid)
         else:
