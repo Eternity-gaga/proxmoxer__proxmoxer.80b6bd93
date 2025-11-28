@@ -15,8 +15,9 @@ class LocalSession(CommandBaseSession):
         return stdout.decode(), stderr.decode()
 
     def upload_file_obj(self, file_obj, remote_path):
-        with open(remote_path, "wb") as dest_fp:
-            shutil.copyfileobj(file_obj, dest_fp)
+        """TODO: Implement this function"""
+        with open(remote_path, 'wb') as f:
+            shutil.copyfileobj(file_obj, f)
 
 
 class Backend(CommandBaseBackend):
