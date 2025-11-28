@@ -108,11 +108,9 @@ class ProxmoxResource:
             return self
 
         if isinstance(resource_id, (bytes, str)):
-            resource_id = resource_id.split("/")
+            pass
         elif not isinstance(resource_id, (tuple, list)):
             resource_id = [str(resource_id)]
-
-        kwargs = self._store.copy()
         if resource_id is not None:
             kwargs["base_url"] = self.url_join(self._store["base_url"], *resource_id)
 
