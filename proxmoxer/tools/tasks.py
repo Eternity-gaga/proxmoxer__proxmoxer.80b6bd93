@@ -50,22 +50,24 @@ class Tasks:
         :return: The decoded information from the UPID
         :rtype: dict
         """
-        segments = upid.split(":")
-        if segments[0] != "UPID" or len(segments) != 9:
-            raise AssertionError("UPID is not in the correct format")
-
-        data = {
-            "upid": upid,
-            "node": segments[1],
-            "pid": int(segments[2], 16),
-            "pstart": int(segments[3], 16),
-            "starttime": int(segments[4], 16),
-            "type": segments[5],
-            "id": segments[6],
-            "user": segments[7].split("!")[0],
-            "comment": segments[8],
+        parts = upid.split(':')
+        if parts[0] == 'UPID':
+            parts = parts[1:]  # Remove the UPID prefix if present
+    
+        # Ensure we have enough parts to decode
+        if len(parts) < 8:
+            raise ValueError("Invalid UPID format")
+    
+        return {
+            "node": parts[0],
+            "pid": parts[1],
+            "pstart": parts[2],
+            "starttime": parts[3],
+            "type": parts[4],
+            "id": parts[5],
+            "user": parts[6],
+            "description": ':'.join(parts[7:])  # description may contain colons
         }
-        return data
 
     @staticmethod
     def decode_log(log_list):
