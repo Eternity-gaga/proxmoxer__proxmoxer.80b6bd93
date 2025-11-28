@@ -67,14 +67,19 @@ class ResourceException(Exception):
         :param errors: Any specific errors that were encountered (converted to string), defaults to None
         :type errors: Optional[object], optional
         """
+        super().__init__(status_message)
         self.status_code = status_code
         self.status_message = status_message
         self.content = content
         self.errors = errors
-        if errors is not None:
-            content += f" - {errors}"
-        message = f"{status_code} {status_message}: {content}".strip()
-        super().__init__(message)
+
+    def __str__(self):
+        error_msg = f"HTTP {self.status_code} - {self.status_message}"
+        if self.content:
+            error_msg += f": {self.content}"
+        if self.errors:
+            error_msg += f" (Errors: {self.errors})"
+        return error_msg
 
 
 class AuthenticationError(Exception):
