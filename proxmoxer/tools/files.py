@@ -27,15 +27,24 @@ except ImportError:
 
 
 class ChecksumInfo:
+
     def __init__(self, name: str, hex_size: int):
+        """Initialize a ChecksumInfo object with the given algorithm name and hex digest size
+        
+        Args:
+            name: The name of the checksum algorithm (e.g. 'sha256')
+            hex_size: The length of the hexadecimal digest string for this algorithm
+        """
         self.name = name
         self.hex_size = hex_size
 
     def __str__(self):
-        return self.name
+        """Return a human-readable string representation of the checksum info"""
+        return f"{self.name} (hex size: {self.hex_size})"
 
     def __repr__(self):
-        return f"{self.name} ({self.hex_size} digits)"
+        """Return an unambiguous string representation that could be used to recreate the object"""
+        return f"ChecksumInfo(name='{self.name}', hex_size={self.hex_size})"
 
 
 class SupportedChecksums(Enum):
