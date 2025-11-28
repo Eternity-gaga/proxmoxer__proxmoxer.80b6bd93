@@ -32,7 +32,8 @@ class ChecksumInfo:
         self.hex_size = hex_size
 
     def __str__(self):
-        return self.name
+        """Returns a string representation of the checksum information"""
+        return f"{self.name} {self.hex_size} digits"
 
     def __repr__(self):
         return f"{self.name} ({self.hex_size} digits)"
