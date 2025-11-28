@@ -330,6 +330,7 @@ class Backend:
         return session
 
     def get_base_url(self):
+        """Returns the base URL of the Proxmox API endpoint"""
         return self.base_url
 
     def get_serializer(self):
