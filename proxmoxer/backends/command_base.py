@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = command + additional_options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -134,7 +134,27 @@ class CommandBaseSession:
         return Response(stderr, status_code)
 
     def upload_file_obj(self, file_obj, remote_path):
-        raise NotImplementedError()
+        """Upload a file object to the specified remote path on the Proxmox server.
+    
+        Args:
+            file_obj: File-like object to upload
+            remote_path: Destination path on the remote server
+        """
+        # Ensure the directory exists
+        dir_path = remote_path.rsplit('/', 1)[0]
+        self._exec(['mkdir', '-p', dir_path])
+    
+        # Read file content and upload
+        content = file_obj.read()
+        if isinstance(content, str):
+            content = content.encode('utf-8')
+    
+        # Use cat command to write content to remote file
+        cmd = ['sh', '-c', f'cat > {remote_path}']
+        if self.sudo:
+            cmd = ['sudo'] + cmd
+    
+        self._exec(cmd, stdin=content)
 
 
 class JsonSimpleSerializer:
