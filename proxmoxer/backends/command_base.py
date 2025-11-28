@@ -58,7 +58,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -145,22 +145,45 @@ class JsonSimpleSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            content = json.loads(response.content)
+            if isinstance(content, dict):
+                return content.get("errors", response.content)
+            return response.content
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 class CommandBaseBackend:
+
     def __init__(self):
-        self.session = None
-        self.target = None
+        """Initialize the command base backend"""
+        self._session = None
+        self._serializer = JsonSimpleSerializer()
 
     def get_session(self):
-        return self.session
+        """Get the command session
+        
+        Returns:
+            CommandBaseSession: The command session instance
+        """
+        if self._session is None:
+            self._session = CommandBaseSession()
+        return self._session
 
     def get_base_url(self):
+        """Get the base URL for the backend
+        
+        Returns:
+            str: Empty string as command backend doesn't use URLs
+        """
         return ""
 
     def get_serializer(self):
-        return JsonSimpleSerializer()
+        """Get the serializer for the backend
+        
+        Returns:
+            JsonSimpleSerializer: The JSON serializer instance
+        """
+        return self._serializer
