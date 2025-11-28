@@ -226,6 +226,12 @@ class ProxmoxAPI(ProxmoxResource):
         Returns (None, None) if the backend is not https using password authentication.
         """
         if self._backend_name != "https":
-            return None, None
-
-        return self._backend.get_tokens()
+            return (None, None)
+    
+        service = self._store.get("service", "PVE")
+        if "token" in SERVICES[service]["supported_https_auths"]:
+            session = self._store["session"]
+            if hasattr(session, "ticket"):
+                return (session.ticket, session.csrf_token)
+    
+        return (None, None)
