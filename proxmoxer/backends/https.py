@@ -37,6 +37,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return req
 
     def get_cookies(self):
+        """Returns an empty cookie jar since this is the base authentication class"""
         return cookiejar_from_dict({})
 
     def get_tokens(self):
@@ -63,35 +64,33 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self._get_new_tokens(password=password, otp=otp)
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
-
-        data = {"username": self.username, "password": password}
+        """Authenticate with Proxmox server to get new auth ticket and CSRF token"""
+        data = {
+            "username": self.username,
+            "password": password or "",
+        }
         if otp:
             data["otp"] = otp
 
-        response_data = requests.post(
-            self.base_url + "/access/ticket",
+        response = requests.post(
+            f"{self.base_url}/access/ticket",
+            data=data,
             verify=self.verify_ssl,
             timeout=self.timeout,
-            data=data,
-            cert=self.cert,
-        ).json()["data"]
-        if response_data is None:
+        )
+
+        if response.status_code != 200:
             raise AuthenticationError(
-                "Couldn't authenticate user: {0} to {1}".format(
-                    self.username, self.base_url + "/access/ticket"
-                )
-            )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
+                f"Authentication failed. Server returned {response.status_code}"
             )
 
-        self.birth_time = time.monotonic()
-        self.pve_auth_ticket = response_data["ticket"]
-        self.csrf_prevention_token = response_data["CSRFPreventionToken"]
+        try:
+            data = response.json()["data"]
+            self.pve_auth_ticket = data["ticket"]
+            self.csrf_prevention_token = data["CSRFPreventionToken"]
+            self.birth_time = time.monotonic()
+        except (KeyError, ValueError) as e:
+            raise AuthenticationError("Invalid response from server") from e
 
     def get_cookies(self):
         return cookiejar_from_dict({self.service + "AuthCookie": self.pve_auth_ticket})
@@ -100,34 +99,29 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         return self.pve_auth_ticket, self.csrf_prevention_token
 
     def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
 
         # only attach CSRF token if needed (reduce interception risk)
         if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
+            pass
         return req
 
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
+
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name
         self.token_value = token_value
+        self.auth_header = f"{self.service}APIToken={self.username}@{self.service}!{self.token_name}={self.token_value}"
 
     def __call__(self, req):
-        req.headers["Authorization"] = "{0}APIToken={1}!{2}{3}{4}".format(
-            self.service,
-            self.username,
-            self.token_name,
-            SERVICES[self.service]["token_separator"],
-            self.token_value,
-        )
-        req.cert = self.cert
+        """Add API token authentication header to the request"""
+        req.headers["Authorization"] = self.auth_header
         return req
 
 
@@ -199,15 +193,10 @@ class ProxmoxHttpSession(requests.Session):
             # split qemu exec commands for proper parsing by PVE (issue#89)
             if k == "command" and url.endswith("agent/exec"):
                 if isinstance(v, list):
-                    data[k] = v
+                    pass
                 elif "Windows" not in platform.platform():
                     data[k] = shell_split(v)
             if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
                 del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
@@ -219,7 +208,6 @@ class ProxmoxHttpSession(requests.Session):
                 encoder = MultipartEncoder(fields={**data, **files})
                 data = encoder
                 files = None
-                headers = {"Content-Type": encoder.content_type}
             except ImportError:
                 # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
                 if total_file_size > SSL_OVERFLOW_THRESHOLD:
@@ -277,7 +265,7 @@ class Backend:
             else:
                 host = f"[{host}]"
         elif ":" in host:
-            host, host_port = host.split(":")
+            pass
         port = host_port if host_port.isdigit() else port
 
         # if a port is not specified, use the default port for this service

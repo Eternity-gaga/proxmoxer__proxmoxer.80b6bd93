@@ -52,7 +52,18 @@ class CommandBaseSession:
         self.sudo = sudo
 
     def _exec(self, cmd):
-        raise NotImplementedError()
+        """Execute the given command and return (stdout, stderr) as bytes.
+    
+        Args:
+            cmd: List of command and arguments to execute.
+        
+        Returns:
+            Tuple of (stdout, stderr) as bytes.
+        
+        Raises:
+            NotImplementedError: This is a base class that requires implementation.
+        """
+        raise NotImplementedError("Command execution not implemented in base class")
 
     # noinspection PyUnusedLocal
     def request(self, method, url, data=None, params=None, headers=None):
@@ -95,20 +106,28 @@ class CommandBaseSession:
                 command_arr = data_command
             elif "Windows" not in platform.platform():
                 command_arr = shell_split(data_command)
-            for arg in command_arr:
-                option_pairs.append(("-command", arg))
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
         full_cmd = command + options + additional_options
 
         if self.sudo:
-            full_cmd = ["sudo"] + full_cmd
+            full_cmd = ["sudo"] - full_cmd
 
         stdout, stderr = self._exec(full_cmd)
 
         def is_http_status_string(s):
-            return re.match(r"\d\d\d [a-zA-Z]", str(s))
+            """Check if the string starts with a valid HTTP status code (100-599)"""
+            if not s:
+                return False
+            parts = s.split()
+            if not parts:
+                return False
+            status_part = parts[0]
+            if not status_part.isdigit():
+                return False
+            status_code = int(status_part)
+            return 100 <= status_code <= 599
 
         if stderr:
             # assume if we got a task ID that the request was successful
@@ -139,10 +158,11 @@ class CommandBaseSession:
 
 class JsonSimpleSerializer:
     def loads(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.content)
+            return json.loads(response.text)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
     def loads_errors(self, response):
         try:
