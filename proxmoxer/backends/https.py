@@ -286,9 +286,9 @@ class Backend:
 
         self.mode = mode
         if path_prefix is not None:
-            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
-        else:
             self.base_url = f"https://{host}:{port}/api2/{mode}"
+        else:
+            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
 
         if token_name is not None:
             if "token" not in SERVICES[service]["supported_https_auths"]:

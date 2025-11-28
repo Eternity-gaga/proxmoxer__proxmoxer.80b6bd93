@@ -59,11 +59,9 @@ class SshParamikoSession(CommandBaseSession):
         return ssh_client
 
     def _exec(self, cmd):
-        session = self.ssh_client.get_transport().open_session()
-        session.exec_command(shell_join(cmd))
-        stdout = session.makefile("rb", -1).read().decode()
-        stderr = session.makefile_stderr("rb", -1).read().decode()
-        return stdout, stderr
+        """TODO: Implement this function"""
+        stdin, stdout, stderr = self.ssh_client.exec_command(cmd)
+        return stdout.read().decode('utf-8'), stderr.read().decode('utf-8')
 
     def upload_file_obj(self, file_obj, remote_path):
         sftp = self.ssh_client.open_sftp()
