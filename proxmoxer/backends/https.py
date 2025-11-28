@@ -100,15 +100,19 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         return self.pve_auth_ticket, self.csrf_prevention_token
 
     def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
+        """Adds necessary authentication headers and cookies to the request"""
+        # Add CSRF token for modifying requests
+        if req.method in ('POST', 'PUT', 'DELETE'):
+            req.headers['CSRFPreventionToken'] = self.csrf_prevention_token
+    
+        # Add authentication cookie
+        req.cookies = self.get_cookies()
+        req.cert = self.cert
+    
+        # Renew tokens if they're getting old
+        if time.monotonic() - self.birth_time > self.renew_age:
             self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
+    
         return req
 
 
