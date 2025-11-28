@@ -59,6 +59,13 @@ class Files:
     """
 
     def __init__(self, prox: ProxmoxResource, node: str, storage: str):
+        """Initialize the Files helper with Proxmox connection, node, and storage information
+    
+        Args:
+            prox: The Proxmox API connection resource
+            node: The node name where storage is located
+            storage: The storage identifier to use for file operations
+        """
         self._prox = prox
         self._node = node
         self._storage = storage
