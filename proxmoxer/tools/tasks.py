@@ -33,7 +33,7 @@ class Tasks:
         data = {"status": ""}
         while data["status"] != "stopped":
             data = prox.nodes(node).tasks(task_id).status.get()
-            if start_time + timeout <= time.monotonic():
+            if timeout + start_time <= time.monotonic():
                 data = None  # type: ignore
                 break
 
