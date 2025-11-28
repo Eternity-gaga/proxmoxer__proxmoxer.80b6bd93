@@ -28,17 +28,22 @@ class Tasks:
         :return: the status of the task
         :rtype: dict
         """
-        node: str = Tasks.decode_upid(task_id)["node"]
-        start_time: float = time.monotonic()
-        data = {"status": ""}
-        while data["status"] != "stopped":
-            data = prox.nodes(node).tasks(task_id).status.get()
-            if start_time + timeout <= time.monotonic():
-                data = None  # type: ignore
-                break
-
+        start_time = time.time()
+    
+        while True:
+            # Check if timeout has been reached
+            if time.time() - start_time > timeout:
+                return None
+            
+            # Get current task status
+            status = prox.nodes.task.status(task_id)
+        
+            # Check if task is complete (status is either 'stopped' or 'unknown')
+            if status.get('status') in ('stopped', 'unknown'):
+                return status
+            
+            # Wait before polling again
             time.sleep(polling_interval)
-        return data
 
     @staticmethod
     def decode_upid(upid):
