@@ -72,6 +72,7 @@ class SshParamikoSession(CommandBaseSession):
 
 
 class Backend(CommandBaseBackend):
+
     def __init__(self, *args, **kwargs):
+        """TODO: Implement this function"""
         self.session = SshParamikoSession(*args, **kwargs)
-        self.target = self.session.host
