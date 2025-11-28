@@ -125,14 +125,6 @@ class ProxmoxResource:
         else:
             logger.info(f"{method} {url}")
 
-        # passing None values to pvesh command breaks it, let's remove them just as requests library does
-        # helpful when dealing with function default values higher in the chain, no need to clean up in multiple places
-        if params:
-            # remove keys that are set to None
-            params_none_keys = [k for (k, v) in params.items() if v is None]
-            for key in params_none_keys:
-                del params[key]
-
         if data:
             # remove keys that are set to None
             data_none_keys = [k for (k, v) in data.items() if v is None]
