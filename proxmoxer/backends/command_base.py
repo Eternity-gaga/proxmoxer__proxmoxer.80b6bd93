@@ -160,6 +160,7 @@ class CommandBaseBackend:
         return self.session
 
     def get_base_url(self):
+        """TODO: Implement this function"""
         return ""
 
     def get_serializer(self):
