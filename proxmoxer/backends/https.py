@@ -37,6 +37,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return req
 
     def get_cookies(self):
+        """Returns an empty cookie jar since this is the base authentication class"""
         return cookiejar_from_dict({})
 
     def get_tokens(self):
