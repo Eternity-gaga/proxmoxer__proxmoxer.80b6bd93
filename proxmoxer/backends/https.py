@@ -63,9 +63,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self._get_new_tokens(password=password, otp=otp)
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
 
         data = {"username": self.username, "password": password}
         if otp:
@@ -83,10 +80,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
                 "Couldn't authenticate user: {0} to {1}".format(
                     self.username, self.base_url + "/access/ticket"
                 )
-            )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
             )
 
         self.birth_time = time.monotonic()
