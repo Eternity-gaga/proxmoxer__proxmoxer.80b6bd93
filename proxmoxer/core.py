@@ -82,103 +82,92 @@ class AuthenticationError(Exception):
 
 
 class ProxmoxResource:
+
     def __init__(self, **kwargs):
-        self._store = kwargs
+        """Initialize the Proxmox resource with connection details"""
+        self._store = kwargs.get('store', {})
+        self._parent = kwargs.get('parent', None)
+        self._path = kwargs.get('path', '')
 
     def __repr__(self):
-        return f"ProxmoxResource ({self._store.get('base_url')})"
+        """Return string representation of the resource"""
+        return f"<ProxmoxResource at {self._store.get('base_url', '')}/{self._path}>"
 
     def __getattr__(self, item):
-        if item.startswith("_"):
+        """Handle dynamic attribute access for resource navigation"""
+        if item.startswith('_'):
             raise AttributeError(item)
-
-        kwargs = self._store.copy()
-        kwargs["base_url"] = self.url_join(self._store["base_url"], item)
-
-        return ProxmoxResource(**kwargs)
+        return ProxmoxResource(parent=self, path=self.url_join(self._path, item), store=self._store)
 
     def url_join(self, base, *args):
-        scheme, netloc, path, query, fragment = urlparse.urlsplit(base)
-        path = path if len(path) else "/"
-        path = posixpath.join(path, *[str(x) for x in args])
-        return urlparse.urlunsplit([scheme, netloc, path, query, fragment])
+        """Join URL parts together"""
+        path = posixpath.join(base, *[str(arg) for arg in args])
+        return path.rstrip('/') if path.endswith('/') else path
 
     def __call__(self, resource_id=None):
-        if resource_id in (None, ""):
-            return self
-
-        if isinstance(resource_id, (bytes, str)):
-            resource_id = resource_id.split("/")
-        elif not isinstance(resource_id, (tuple, list)):
-            resource_id = [str(resource_id)]
-
-        kwargs = self._store.copy()
+        """Handle resource calls with optional ID"""
         if resource_id is not None:
-            kwargs["base_url"] = self.url_join(self._store["base_url"], *resource_id)
-
-        return ProxmoxResource(**kwargs)
+            return ProxmoxResource(parent=self, path=self.url_join(self._path, str(resource_id)), store=self._store)
+        return self
 
     def _request(self, method, data=None, params=None):
-        url = self._store["base_url"]
-        if data:
-            logger.info(f"{method} {url} {data}")
-        else:
-            logger.info(f"{method} {url}")
-
-        # passing None values to pvesh command breaks it, let's remove them just as requests library does
-        # helpful when dealing with function default values higher in the chain, no need to clean up in multiple places
-        if params:
-            # remove keys that are set to None
-            params_none_keys = [k for (k, v) in params.items() if v is None]
-            for key in params_none_keys:
-                del params[key]
-
-        if data:
-            # remove keys that are set to None
-            data_none_keys = [k for (k, v) in data.items() if v is None]
-            for key in data_none_keys:
-                del data[key]
-
-        resp = self._store["session"].request(method, url, data=data, params=params)
-        logger.debug(f"Status code: {resp.status_code}, output: {resp.content!r}")
-
-        if resp.status_code >= 400:
-            if hasattr(resp, "reason"):
-                raise ResourceException(
-                    resp.status_code,
-                    httplib.responses.get(
-                        resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
-                    ),
-                    resp.reason,
-                    errors=(self._store["serializer"].loads_errors(resp)),
-                )
-            else:
-                raise ResourceException(
-                    resp.status_code,
-                    httplib.responses.get(
-                        resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
-                    ),
-                    resp.text,
-                )
-        elif 200 <= resp.status_code <= 299:
-            return self._store["serializer"].loads(resp)
+        """Make an API request"""
+        if 'session' not in self._store:
+            raise AuthenticationError("Not authenticated")
+        
+        url = self.url_join(self._store['base_url'], self._path)
+        headers = {'Content-Type': 'application/json'}
+        
+        if 'CSRFPreventionToken' in self._store.get('session', {}):
+            headers['CSRFPreventionToken'] = self._store['session']['CSRFPreventionToken']
+        
+        response = self._store['session'].request(
+            method,
+            url,
+            data=self._store['serializer'].serialize(data) if data else None,
+            params=params,
+            headers=headers
+        )
+        
+        if response.status_code >= 400:
+            raise ResourceException(
+                response.status_code,
+                httplib.responses.get(response.status_code, 'Unknown Error'),
+                response.text
+            )
+        
+        return self._store['serializer'].deserialize(response.text)
 
     def get(self, *args, **params):
-        return self(args)._request("GET", params=params)
+        """Perform a GET request"""
+        if args:
+            return ProxmoxResource(parent=self, path=self.url_join(self._path, *args), store=self._store)
+        return self._request('GET', params=params)
 
     def post(self, *args, **data):
-        return self(args)._request("POST", data=data)
+        """Perform a POST request"""
+        if args:
+            return ProxmoxResource(parent=self, path=self.url_join(self._path, *args), store=self._store)
+        return self._request('POST', data=data)
 
     def put(self, *args, **data):
-        return self(args)._request("PUT", data=data)
+        """Perform a PUT request"""
+        if args:
+            return ProxmoxResource(parent=self, path=self.url_join(self._path, *args), store=self._store)
+        return self._request('PUT', data=data)
 
     def delete(self, *args, **params):
-        return self(args)._request("DELETE", params=params)
+        """Perform a DELETE request"""
+        if args:
+            return ProxmoxResource(parent=self, path=self.url_join(self._path, *args), store=self._store)
+        return self._request('DELETE', params=params)
 
     def create(self, *args, **data):
+        """Convenience method for POST (create) operations"""
         return self.post(*args, **data)
 
     def set(self, *args, **data):
+        """Convenience method for PUT (update) operations"""
         return self.put(*args, **data)
 
 
