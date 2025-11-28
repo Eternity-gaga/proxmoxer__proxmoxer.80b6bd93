@@ -86,7 +86,8 @@ class ProxmoxResource:
         self._store = kwargs
 
     def __repr__(self):
-        return f"ProxmoxResource ({self._store.get('base_url')})"
+        """TODO: Implement this function"""
+        return f"ProxmoxResource (base_url={self._store['base_url']})"
 
     def __getattr__(self, item):
         if item.startswith("_"):
