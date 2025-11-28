@@ -41,12 +41,8 @@ class Response:
 
 
 class CommandBaseSession:
-    def __init__(
-        self,
-        service="PVE",
-        timeout=5,
-        sudo=False,
-    ):
+    def __init__(self, service='PVE', timeout=5, sudo=False):
+        """Initialize the command base session with service, timeout and sudo settings"""
         self.service = service.lower()
         self.timeout = timeout
         self.sudo = sudo
@@ -153,8 +149,8 @@ class JsonSimpleSerializer:
 
 class CommandBaseBackend:
     def __init__(self):
+        """Initialize the command base backend"""
         self.session = None
-        self.target = None
 
     def get_session(self):
         return self.session
