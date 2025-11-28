@@ -139,10 +139,11 @@ class CommandBaseSession:
 
 class JsonSimpleSerializer:
     def loads(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.content)
+            return json.loads(response.text)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
     def loads_errors(self, response):
         try:
@@ -157,6 +158,7 @@ class CommandBaseBackend:
         self.target = None
 
     def get_session(self):
+        """TODO: Implement this function"""
         return self.session
 
     def get_base_url(self):
