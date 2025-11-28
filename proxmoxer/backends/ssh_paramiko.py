@@ -37,25 +37,26 @@ class SshParamikoSession(CommandBaseSession):
         self.ssh_client = self._connect()
 
     def _connect(self):
+        """TODO: Implement this function"""
         ssh_client = paramiko.SSHClient()
         ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-
+    
         if self.private_key_file:
-            key_filename = os.path.expanduser(self.private_key_file)
+            private_key = paramiko.RSAKey.from_private_key_file(self.private_key_file)
+            ssh_client.connect(
+                hostname=self.host,
+                username=self.user,
+                pkey=private_key,
+                port=self.port
+            )
         else:
-            key_filename = None
-
-        ssh_client.connect(
-            self.host,
-            username=self.user,
-            allow_agent=(not self.password),
-            look_for_keys=True,
-            key_filename=key_filename,
-            password=self.password,
-            timeout=self.timeout,
-            port=self.port,
-        )
-
+            ssh_client.connect(
+                hostname=self.host,
+                username=self.user,
+                password=self.password,
+                port=self.port
+            )
+    
         return ssh_client
 
     def _exec(self, cmd):
