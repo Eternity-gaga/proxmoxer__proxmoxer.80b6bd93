@@ -42,7 +42,15 @@ class ProxmoxHTTPAuthBase(AuthBase):
     def get_tokens(self):
         return None, None
 
-    def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
+    def __init__(self, timeout=5, service='PVE', verify_ssl=False, cert=None):
+        """Initialize base authentication parameters
+    
+        Args:
+            timeout: HTTP request timeout in seconds (default: 5)
+            service: Proxmox service type (default: 'PVE')
+            verify_ssl: Whether to verify SSL certificates (default: False)
+            cert: Client certificate to use for authentication (default: None)
+        """
         self.timeout = timeout
         self.service = service
         self.verify_ssl = verify_ssl
