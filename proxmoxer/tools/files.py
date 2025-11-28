@@ -269,11 +269,4 @@ class Files:
         except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout):
             logger.info(f"Failed when trying to get {sumfile_url}")
             return None
-
-        if resp.status_code == 200:
-            for line in resp.iter_lines():
-                line_str = line.decode("utf-8")
-                logger.debug(f"checking for '{filename}' in '{line_str}'")
-                if filename in str(line_str):
-                    return line_str[0 : checksum_info.hex_size]
         return None
