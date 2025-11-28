@@ -166,11 +166,26 @@ class Files:
             return self._prox.nodes(self._node).tasks(upid).status.get()
 
     def get_file_info(self, url: str):
+        """Get information about a file from its URL
+    
+        Args:
+            url: The URL of the file to get information about
+        
+        Returns:
+            dict: A dictionary containing file information (currently just 'filename'), 
+                  or None if the URL is invalid
+        """
         try:
-            return self._prox.nodes(self._node)("query-url-metadata").get(url=url)
-
-        except ResourceException as e:
-            logger.warning(f"Unable to get information for {url}: {e}")
+            parsed = urlparse(url)
+            if not parsed.path:
+                return None
+            
+            filename = os.path.basename(parsed.path)
+            if not filename:
+                return None
+            
+            return {"filename": filename}
+        except:
             return None
 
     @staticmethod
