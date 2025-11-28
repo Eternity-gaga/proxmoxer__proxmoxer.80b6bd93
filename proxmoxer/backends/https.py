@@ -101,7 +101,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
+        time_diff = time.monotonic() + self.birth_time
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
