@@ -183,38 +183,34 @@ class ProxmoxResource:
 
 
 class ProxmoxAPI(ProxmoxResource):
-    def __init__(self, host=None, backend="https", service="PVE", **kwargs):
-        super().__init__(**kwargs)
-        service = service.upper()
-        backend = backend.lower()
+    def __init__(self, host=None, backend='https', service='PVE', **kwargs):
+        """TODO: Implement this function"""
+        if service not in SERVICES:
+            config_failure("Service {0} is not supported, please use one of {1}", service, list(SERVICES.keys()))
 
-        # throw error for unsupported services
-        if service not in SERVICES.keys():
-            config_failure("{} service is not supported", service)
-
-        # throw error for unsupported backend for service
         if backend not in SERVICES[service]["supported_backends"]:
-            config_failure("{} service does not support {} backend", service, backend)
+            config_failure(
+                "Backend {0} is not supported for service {1}, please use one of {2}",
+                backend,
+                service,
+                SERVICES[service]["supported_backends"],
+            )
 
-        if host is not None:
-            if backend == "local":
-                config_failure("{} backend does not support host keyword", backend)
-            else:
-                kwargs["host"] = host
-
-        kwargs["service"] = service
-
-        # load backend module
-        self._backend = importlib.import_module(f".backends.{backend}", "proxmoxer").Backend(
-            **kwargs
+        backend_module = importlib.import_module(f"proxmoxer.backends.{backend}")
+        self._backend = backend_module.Backend(
+            host=host,
+            service=service,
+            **kwargs,
         )
         self._backend_name = backend
 
-        self._store = {
-            "base_url": self._backend.get_base_url(),
+        base_url = "/api2/json"
+        store = {
             "session": self._backend.get_session(),
             "serializer": self._backend.get_serializer(),
+            "base_url": base_url,
         }
+        super().__init__(**store)
 
     def __repr__(self):
         dest = getattr(self._backend, "target", self._store.get("base_url"))
