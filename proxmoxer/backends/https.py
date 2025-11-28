@@ -63,9 +63,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self._get_new_tokens(password=password, otp=otp)
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
 
         data = {"username": self.username, "password": password}
         if otp:
@@ -84,10 +81,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
                     self.username, self.base_url + "/access/ticket"
                 )
             )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
-            )
 
         self.birth_time = time.monotonic()
         self.pve_auth_ticket = response_data["ticket"]
@@ -100,15 +93,19 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         return self.pve_auth_ticket, self.csrf_prevention_token
 
     def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
+        """Adds necessary authentication headers and cookies to the request"""
+        # Add CSRF token for modifying requests
+        if req.method in ('POST', 'PUT', 'DELETE'):
+            req.headers['CSRFPreventionToken'] = self.csrf_prevention_token
+    
+        # Add authentication cookie
+        req.cookies = self.get_cookies()
+        req.cert = self.cert
+    
+        # Renew tokens if they're getting old
+        if time.monotonic() - self.birth_time > self.renew_age:
             self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
+    
         return req
 
 

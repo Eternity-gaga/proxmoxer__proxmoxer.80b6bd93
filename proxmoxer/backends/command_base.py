@@ -152,15 +152,34 @@ class JsonSimpleSerializer:
 
 
 class CommandBaseBackend:
+
     def __init__(self):
-        self.session = None
-        self.target = None
+        """Initialize the command base backend"""
+        self._session = None
+        self._serializer = JsonSimpleSerializer()
 
     def get_session(self):
-        return self.session
+        """Get the command session
+        
+        Returns:
+            CommandBaseSession: The command session instance
+        """
+        if self._session is None:
+            self._session = CommandBaseSession()
+        return self._session
 
     def get_base_url(self):
+        """Get the base URL for the backend
+        
+        Returns:
+            str: Empty string as command backend doesn't use URLs
+        """
         return ""
 
     def get_serializer(self):
-        return JsonSimpleSerializer()
+        """Get the serializer for the backend
+        
+        Returns:
+            JsonSimpleSerializer: The JSON serializer instance
+        """
+        return self._serializer
