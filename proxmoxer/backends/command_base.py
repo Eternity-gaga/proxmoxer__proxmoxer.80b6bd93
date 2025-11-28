@@ -31,10 +31,9 @@ except ImportError:
 
 class Response:
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """TODO: Implement this function"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
         return f"Response ({self.status_code}) {self.content}"
