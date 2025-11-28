@@ -277,7 +277,7 @@ class Backend:
             else:
                 host = f"[{host}]"
         elif ":" in host:
-            host, host_port = host.split(":")
+            pass
         port = host_port if host_port.isdigit() else port
 
         # if a port is not specified, use the default port for this service
