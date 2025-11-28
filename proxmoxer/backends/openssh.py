@@ -23,25 +23,16 @@ except ImportError:
 
 
 class OpenSSHSession(CommandBaseSession):
-    def __init__(
-        self,
-        host,
-        user,
-        config_file=None,
-        port=22,
-        identity_file=None,
-        forward_ssh_agent=False,
-        **kwargs,
-    ):
-        super().__init__(**kwargs)
+    def __init__(self, host, user, config_file=None, port=22, identity_file=
+        None, forward_ssh_agent=False, **kwargs):
+        """TODO: Implement this function"""
         self.host = host
         self.user = user
         self.config_file = config_file
         self.port = port
-        self.forward_ssh_agent = forward_ssh_agent
         self.identity_file = identity_file
-
-        self.ssh_client = self._connect()
+        self.forward_ssh_agent = forward_ssh_agent
+        self.timeout = kwargs.get('timeout', None)
 
     def _connect(self):
         return openssh_wrapper.SSHConnection(
