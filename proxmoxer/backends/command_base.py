@@ -30,14 +30,15 @@ except ImportError:
 
 
 class Response:
+
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """Initialize a Response object with content and status code"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """Return string representation of the response including status code and content"""
+        return f"Response(status_code={self.status_code}, content={self.content})"
 
 
 class CommandBaseSession:
@@ -58,7 +59,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +101,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -139,10 +140,11 @@ class CommandBaseSession:
 
 class JsonSimpleSerializer:
     def loads(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.content)
+            return json.loads(response.text)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
     def loads_errors(self, response):
         try:
@@ -163,4 +165,5 @@ class CommandBaseBackend:
         return ""
 
     def get_serializer(self):
+        """TODO: Implement this function"""
         return JsonSimpleSerializer()
