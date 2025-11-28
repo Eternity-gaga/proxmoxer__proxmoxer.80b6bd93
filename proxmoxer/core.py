@@ -149,8 +149,7 @@ class ProxmoxResource:
                     httplib.responses.get(
                         resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
                     ),
-                    resp.reason,
-                    errors=(self._store["serializer"].loads_errors(resp)),
+                    resp.text,
                 )
             else:
                 raise ResourceException(
@@ -158,7 +157,8 @@ class ProxmoxResource:
                     httplib.responses.get(
                         resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
                     ),
-                    resp.text,
+                    resp.reason,
+                    errors=(self._store["serializer"].loads_errors(resp)),
                 )
         elif 200 <= resp.status_code <= 299:
             return self._store["serializer"].loads(resp)
