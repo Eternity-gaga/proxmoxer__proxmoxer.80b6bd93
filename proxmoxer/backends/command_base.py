@@ -20,7 +20,8 @@ try:
     from shlex import join
 
     def shell_join(args):
-        return join(args)
+        """Join command arguments into a properly escaped shell command string."""
+        return " ".join([quote(arg) for arg in args])
 
 except ImportError:
     from shlex import quote
@@ -30,14 +31,15 @@ except ImportError:
 
 
 class Response:
+
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """Initialize a Response object with content and status code"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """Return string representation of the response including status code and content"""
+        return f"Response(status_code={self.status_code}, content={self.content})"
 
 
 class CommandBaseSession:
@@ -152,15 +154,34 @@ class JsonSimpleSerializer:
 
 
 class CommandBaseBackend:
+
     def __init__(self):
-        self.session = None
-        self.target = None
+        """Initialize the command base backend"""
+        self._session = None
+        self._serializer = JsonSimpleSerializer()
 
     def get_session(self):
-        return self.session
+        """Get the command session
+        
+        Returns:
+            CommandBaseSession: The command session instance
+        """
+        if self._session is None:
+            self._session = CommandBaseSession()
+        return self._session
 
     def get_base_url(self):
+        """Get the base URL for the backend
+        
+        Returns:
+            str: Empty string as command backend doesn't use URLs
+        """
         return ""
 
     def get_serializer(self):
-        return JsonSimpleSerializer()
+        """Get the serializer for the backend
+        
+        Returns:
+            JsonSimpleSerializer: The JSON serializer instance
+        """
+        return self._serializer
