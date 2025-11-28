@@ -199,9 +199,8 @@ class Files:
         return (None, None)
 
     @staticmethod
-    def _get_checksum_from_sibling_file(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
+    def _get_checksum_from_sibling_file(url: str, checksum_info: ChecksumInfo,
+        filename: Optional[str]=None) ->Optional[str]:
         """
         Uses a checksum file in the same path as the target file to discover the checksum
 
@@ -214,10 +213,38 @@ class Files:
         :return: a string of the checksum if found, else None
         :rtype: str | None
         """
-        sumfile_url = urljoin(url, (checksum_info.name + "SUMS").upper())
-        filename = filename or os.path.basename(urlparse(url).path)
-
-        return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
+        parsed_url = urlparse(url)
+        base_path = os.path.dirname(parsed_url.path)
+        filename = filename or os.path.basename(parsed_url.path)
+    
+        # Common checksum file name patterns
+        checksum_filenames = [
+            f"{checksum_info.name.upper()}SUMS",
+            f"{checksum_info.name.lower()}sums",
+            "CHECKSUM",
+            "CHECKSUMS",
+        ]
+    
+        for checksum_filename in checksum_filenames:
+            sumfile_url = urljoin(url, f"{base_path}/{checksum_filename}")
+            logger.debug(f"Trying sibling checksum file: {sumfile_url}")
+        
+            try:
+                resp = requests.get(sumfile_url, timeout=10)
+                if resp.status_code == 200:
+                    for line in resp.iter_lines():
+                        line_str = line.decode("utf-8").strip()
+                        # Checksum files typically have format: checksum filename
+                        parts = line_str.split()
+                        if len(parts) >= 2 and filename in parts[-1]:
+                            # The checksum should be the correct length for its type
+                            if len(parts[0]) == checksum_info.hex_size:
+                                return parts[0]
+            except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout):
+                logger.debug(f"Failed to access {sumfile_url}")
+                continue
+    
+        return None
 
     @staticmethod
     def _get_checksum_from_extension(
