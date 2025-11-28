@@ -252,6 +252,26 @@ class ProxmoxHttpSession(requests.Session):
 
 
 class Backend:
+
+    def get_tokens(self):
+        """Return the in-use auth and csrf tokens if using user/password auth."""
+        return self.auth.get_tokens()
+
+    def get_base_url(self):
+        return self.base_url
+
+    def get_serializer(self):
+        assert self.mode == "json"
+        return JsonSerializer()
+
+    def get_session(self):
+        session = ProxmoxHttpSession()
+        session.cert = self.cert
+        session.auth = self.auth
+        # cookies are taken from the auth
+        session.headers["Connection"] = "keep-alive"
+        session.headers["accept"] = self.get_serializer().get_accept_types()
+        return session
     def __init__(
         self,
         host,
@@ -319,26 +339,6 @@ class Backend:
             )
         else:
             config_failure("No valid authentication credentials were supplied")
-
-    def get_session(self):
-        session = ProxmoxHttpSession()
-        session.cert = self.cert
-        session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
-        return session
-
-    def get_base_url(self):
-        return self.base_url
-
-    def get_serializer(self):
-        assert self.mode == "json"
-        return JsonSerializer()
-
-    def get_tokens(self):
-        """Return the in-use auth and csrf tokens if using user/password auth."""
-        return self.auth.get_tokens()
 
 
 def get_file_size(file_obj):
