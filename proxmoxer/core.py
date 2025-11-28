@@ -163,9 +163,6 @@ class ProxmoxResource:
         elif 200 <= resp.status_code <= 299:
             return self._store["serializer"].loads(resp)
 
-    def get(self, *args, **params):
-        return self(args)._request("GET", params=params)
-
     def post(self, *args, **data):
         return self(args)._request("POST", data=data)
 
