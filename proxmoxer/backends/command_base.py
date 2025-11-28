@@ -95,8 +95,6 @@ class CommandBaseSession:
                 command_arr = data_command
             elif "Windows" not in platform.platform():
                 command_arr = shell_split(data_command)
-            for arg in command_arr:
-                option_pairs.append(("-command", arg))
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
@@ -139,10 +137,11 @@ class CommandBaseSession:
 
 class JsonSimpleSerializer:
     def loads(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.content)
+            return json.loads(response.text)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
     def loads_errors(self, response):
         try:
