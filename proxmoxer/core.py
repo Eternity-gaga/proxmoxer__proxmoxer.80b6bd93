@@ -176,6 +176,7 @@ class ProxmoxResource:
         return self(args)._request("DELETE", params=params)
 
     def create(self, *args, **data):
+        """Create a new resource by sending a POST request"""
         return self.post(*args, **data)
 
     def set(self, *args, **data):
