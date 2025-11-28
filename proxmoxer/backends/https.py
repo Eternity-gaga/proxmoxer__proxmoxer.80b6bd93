@@ -141,6 +141,7 @@ class JsonSerializer:
     ]
 
     def get_accept_types(self):
+        """Returns a comma-separated string of acceptable content types for JSON responses"""
         return ", ".join(self.content_types)
 
     def loads(self, response):
@@ -355,7 +356,8 @@ def get_file_size(file_obj):
 
     # seek to end of file
     file_obj.seek(0, os.SEEK_END)
-
+    
+    # get total size
     size = file_obj.tell()
 
     # reset cursor
