@@ -264,11 +264,6 @@ class Files:
     @staticmethod
     def _get_checksum_helper(sumfile_url: str, filename: str, checksum_info: ChecksumInfo):
         logger.debug(f"getting {sumfile_url}")
-        try:
-            resp = requests.get(sumfile_url, timeout=10)
-        except (requests.exceptions.ConnectionError, requests.exceptions.ReadTimeout):
-            logger.info(f"Failed when trying to get {sumfile_url}")
-            return None
 
         if resp.status_code == 200:
             for line in resp.iter_lines():
