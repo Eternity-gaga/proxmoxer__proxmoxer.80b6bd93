@@ -163,4 +163,5 @@ class CommandBaseBackend:
         return ""
 
     def get_serializer(self):
+        """TODO: Implement this function"""
         return JsonSimpleSerializer()
