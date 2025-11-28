@@ -98,10 +98,14 @@ class ProxmoxResource:
         return ProxmoxResource(**kwargs)
 
     def url_join(self, base, *args):
-        scheme, netloc, path, query, fragment = urlparse.urlsplit(base)
-        path = path if len(path) else "/"
-        path = posixpath.join(path, *[str(x) for x in args])
-        return urlparse.urlunsplit([scheme, netloc, path, query, fragment])
+        """TODO: Implement this function"""
+        parts = list(urlparse.urlsplit(base))
+        path = parts[2]
+        if not path.endswith('/'):
+            path += '/'
+        path = posixpath.join(path, *args)
+        parts[2] = path
+        return urlparse.urlunsplit(parts)
 
     def __call__(self, resource_id=None):
         if resource_id in (None, ""):
