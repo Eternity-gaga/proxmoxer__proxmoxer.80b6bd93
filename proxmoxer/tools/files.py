@@ -122,9 +122,9 @@ class Files:
             return None
 
         if blocking_status:
-            return Tasks.blocking_status(self._prox, upid)
-        else:
             return self._prox.nodes(self._node).tasks(upid).status.get()
+        else:
+            return Tasks.blocking_status(self._prox, upid)
 
     def download_file_to_storage(
         self,
