@@ -41,25 +41,31 @@ class Response:
 
 
 class CommandBaseSession:
-    def __init__(
-        self,
-        service="PVE",
-        timeout=5,
-        sudo=False,
-    ):
+    def __init__(self, service='PVE', timeout=5, sudo=False):
+        """Initialize the command base session with service, timeout and sudo settings"""
         self.service = service.lower()
         self.timeout = timeout
         self.sudo = sudo
 
     def _exec(self, cmd):
-        raise NotImplementedError()
+        """Execute the given command and return (stdout, stderr) as bytes.
+    
+        Args:
+            cmd: List of command and arguments to execute.
+        
+        Returns:
+            Tuple of (stdout, stderr) as bytes.
+        
+        Raises:
+            NotImplementedError: This is a base class that requires implementation.
+        """
+        raise NotImplementedError("Command execution not implemented in base class")
 
     # noinspection PyUnusedLocal
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
         params = params or {}
-        url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
 
@@ -69,9 +75,6 @@ class CommandBaseSession:
             data_command = data.get("command")
             if data_command is not None:
                 del data["command"]
-
-        # for 'upload' call some workaround
-        tmp_filename = ""
         if url.endswith("upload"):
             # copy file to temporary location on proxmox host
             tmp_filename, _ = self._exec(
@@ -81,7 +84,6 @@ class CommandBaseSession:
                     "import tempfile; import sys; tf = tempfile.NamedTemporaryFile(); sys.stdout.write(tf.name)",
                 ]
             )
-            tmp_filename = str(tmp_filename, "utf-8")
             self.upload_file_obj(data["filename"], tmp_filename)
             data["filename"] = data["filename"].name
             data["tmpfilename"] = tmp_filename
@@ -92,7 +94,7 @@ class CommandBaseSession:
         # add back in all the command arguments as their own pairs
         if data_command is not None:
             if isinstance(data_command, list):
-                command_arr = data_command
+                pass
             elif "Windows" not in platform.platform():
                 command_arr = shell_split(data_command)
             for arg in command_arr:
@@ -116,7 +118,7 @@ class CommandBaseSession:
                 r"UPID:[\w-]+:[0-9a-fA-F]{8}:[0-9a-fA-F]{8}:[0-9a-fA-F]{8}:\w+:[\w\._-]+:[\w\.@_-]+:\w*"
             )
             if task_id_pattern.search(str(stdout)) or task_id_pattern.search(str(stderr)):
-                status_code = 200
+                pass
             else:
                 # sometimes contains extra text like 'trying to acquire lock...OK'
                 status_code = next(

@@ -37,6 +37,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return req
 
     def get_cookies(self):
+        """Returns an empty cookie jar since this is the base authentication class"""
         return cookiejar_from_dict({})
 
     def get_tokens(self):
@@ -102,13 +103,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
         time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
         return req
 
 
@@ -150,10 +144,11 @@ class JsonSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            return json.loads(response.content.decode("utf-8")).get("errors", response.content)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 # pylint:disable=arguments-renamed
@@ -252,6 +247,26 @@ class ProxmoxHttpSession(requests.Session):
 
 
 class Backend:
+
+    def get_tokens(self):
+        """Return the in-use auth and csrf tokens if using user/password auth."""
+        return self.auth.get_tokens()
+
+    def get_base_url(self):
+        return self.base_url
+
+    def get_serializer(self):
+        assert self.mode == "json"
+        return JsonSerializer()
+
+    def get_session(self):
+        session = ProxmoxHttpSession()
+        session.cert = self.cert
+        session.auth = self.auth
+        # cookies are taken from the auth
+        session.headers["Connection"] = "keep-alive"
+        session.headers["accept"] = self.get_serializer().get_accept_types()
+        return session
     def __init__(
         self,
         host,
@@ -319,26 +334,6 @@ class Backend:
             )
         else:
             config_failure("No valid authentication credentials were supplied")
-
-    def get_session(self):
-        session = ProxmoxHttpSession()
-        session.cert = self.cert
-        session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
-        return session
-
-    def get_base_url(self):
-        return self.base_url
-
-    def get_serializer(self):
-        assert self.mode == "json"
-        return JsonSerializer()
-
-    def get_tokens(self):
-        """Return the in-use auth and csrf tokens if using user/password auth."""
-        return self.auth.get_tokens()
 
 
 def get_file_size(file_obj):

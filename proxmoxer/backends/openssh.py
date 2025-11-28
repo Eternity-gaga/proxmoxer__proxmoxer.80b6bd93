@@ -54,8 +54,14 @@ class OpenSSHSession(CommandBaseSession):
         )
 
     def _exec(self, cmd):
-        ret = self.ssh_client.run(shell_join(cmd), forward_ssh_agent=self.forward_ssh_agent)
-        return ret.stdout, ret.stderr
+        """TODO: Implement this function"""
+        cmd_str = shell_join(cmd)
+        stdout, stderr, returncode = self.ssh_client.run(cmd_str)
+        if returncode != 0:
+            raise RuntimeError(
+                f"Command '{cmd_str}' failed with code {returncode}: {stderr}"
+            )
+        return stdout
 
     def upload_file_obj(self, file_obj, remote_path):
         self.ssh_client.scp((file_obj,), target=remote_path)
