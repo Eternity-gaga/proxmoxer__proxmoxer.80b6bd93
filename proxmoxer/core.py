@@ -179,7 +179,8 @@ class ProxmoxResource:
         return self.post(*args, **data)
 
     def set(self, *args, **data):
-        return self.put(*args, **data)
+        """Update a resource with the given data"""
+        return self(args)._request("PUT", data=data)
 
 
 class ProxmoxAPI(ProxmoxResource):
