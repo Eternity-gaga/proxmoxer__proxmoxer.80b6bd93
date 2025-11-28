@@ -100,34 +100,29 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         return self.pve_auth_ticket, self.csrf_prevention_token
 
     def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
 
         # only attach CSRF token if needed (reduce interception risk)
         if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
+            pass
         return req
 
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
+
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name
         self.token_value = token_value
+        self.auth_header = f"{self.service}APIToken={self.username}@{self.service}!{self.token_name}={self.token_value}"
 
     def __call__(self, req):
-        req.headers["Authorization"] = "{0}APIToken={1}!{2}{3}{4}".format(
-            self.service,
-            self.username,
-            self.token_name,
-            SERVICES[self.service]["token_separator"],
-            self.token_value,
-        )
-        req.cert = self.cert
+        """Add API token authentication header to the request"""
+        req.headers["Authorization"] = self.auth_header
         return req
 
 
@@ -271,13 +266,7 @@ class Backend:
         self.cert = cert
         host_port = ""
         if len(host.split(":")) > 2:  # IPv6
-            if host.startswith("["):
-                if "]:" in host:
-                    host, host_port = host.rsplit(":", 1)
-            else:
-                host = f"[{host}]"
-        elif ":" in host:
-            host, host_port = host.split(":")
+            pass
         port = host_port if host_port.isdigit() else port
 
         # if a port is not specified, use the default port for this service
@@ -291,8 +280,6 @@ class Backend:
             self.base_url = f"https://{host}:{port}/api2/{mode}"
 
         if token_name is not None:
-            if "token" not in SERVICES[service]["supported_https_auths"]:
-                config_failure("{} does not support API Token authentication", service)
 
             self.auth = ProxmoxHTTPApiTokenAuth(
                 user,
@@ -321,12 +308,10 @@ class Backend:
             config_failure("No valid authentication credentials were supplied")
 
     def get_session(self):
+        """Returns a configured requests.Session object ready for API calls"""
         session = ProxmoxHttpSession()
-        session.cert = self.cert
         session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
+        session.verify = self.auth.verify_ssl
         return session
 
     def get_base_url(self):
