@@ -46,7 +46,8 @@ SERVICES = {
 
 
 def config_failure(message, *args):
-    raise NotImplementedError(message.format(*args))
+    """TODO: Implement this function"""
+    raise ValueError(message.format(*args))
 
 
 class ResourceException(Exception):
