@@ -83,7 +83,11 @@ class AuthenticationError(Exception):
 
 class ProxmoxResource:
     def __init__(self, **kwargs):
-        self._store = kwargs
+        """Initialize the ProxmoxResource with the given parameters
+    
+        The parameters are stored in _store dictionary for later use by other methods
+        """
+        self._store = kwargs.copy()
 
     def __repr__(self):
         return f"ProxmoxResource ({self._store.get('base_url')})"
