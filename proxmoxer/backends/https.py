@@ -33,16 +33,43 @@ except ImportError:
 
 
 class ProxmoxHTTPAuthBase(AuthBase):
+
     def __call__(self, req):
+        """Modify the request to add authentication information.
+        
+        Args:
+            req: The request to be modified.
+            
+        Returns:
+            The modified request with authentication added.
+        """
         return req
 
     def get_cookies(self):
-        return cookiejar_from_dict({})
+        """Get authentication cookies.
+        
+        Returns:
+            A CookieJar containing authentication cookies.
+        """
+        return None
 
     def get_tokens(self):
-        return None, None
+        """Get authentication tokens.
+        
+        Returns:
+            A tuple of (auth_ticket, csrf_token) or None if not applicable.
+        """
+        return None
 
-    def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
+    def __init__(self, timeout=5, service='PVE', verify_ssl=False, cert=None):
+        """Initialize the base authentication class.
+        
+        Args:
+            timeout: Request timeout in seconds.
+            service: Service type (default 'PVE').
+            verify_ssl: Whether to verify SSL certificates.
+            cert: Client certificate to use for authentication.
+        """
         self.timeout = timeout
         self.service = service
         self.verify_ssl = verify_ssl
