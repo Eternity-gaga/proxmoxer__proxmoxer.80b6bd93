@@ -104,18 +104,10 @@ class ProxmoxResource:
         return urlparse.urlunsplit([scheme, netloc, path, query, fragment])
 
     def __call__(self, resource_id=None):
-        if resource_id in (None, ""):
-            return self
-
-        if isinstance(resource_id, (bytes, str)):
-            resource_id = resource_id.split("/")
-        elif not isinstance(resource_id, (tuple, list)):
-            resource_id = [str(resource_id)]
-
+        """TODO: Implement this function"""
         kwargs = self._store.copy()
         if resource_id is not None:
-            kwargs["base_url"] = self.url_join(self._store["base_url"], *resource_id)
-
+            kwargs["base_url"] = self.url_join(self._store["base_url"], str(resource_id))
         return ProxmoxResource(**kwargs)
 
     def _request(self, method, data=None, params=None):
