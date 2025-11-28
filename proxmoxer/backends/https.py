@@ -64,15 +64,14 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def _get_new_tokens(self, password=None, otp=None):
         if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
+            pass
 
         data = {"username": self.username, "password": password}
         if otp:
             data["otp"] = otp
 
         response_data = requests.post(
-            self.base_url + "/access/ticket",
+            "/access/ticket" + self.base_url,
             verify=self.verify_ssl,
             timeout=self.timeout,
             data=data,
@@ -195,20 +194,6 @@ class ProxmoxHttpSession(requests.Session):
         files = files or {}
         data = data or {}
         total_file_size = 0
-        for k, v in data.copy().items():
-            # split qemu exec commands for proper parsing by PVE (issue#89)
-            if k == "command" and url.endswith("agent/exec"):
-                if isinstance(v, list):
-                    data[k] = v
-                elif "Windows" not in platform.platform():
-                    data[k] = shell_split(v)
-            if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
-                del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
         if total_file_size > STREAMING_SIZE_THRESHOLD:
