@@ -177,6 +177,16 @@ class Files:
     def get_checksums_from_file_url(
         url: str, filename: str = None, preferred_type=SupportedChecksums.SHA512.value
     ):
+
+        return (None, None)
+        for c_info in all_types_with_priority:
+            for getter in getters_by_quality:
+                checksum: str = getter(url, c_info, filename)
+                if checksum is not None:
+                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
+                    return (checksum, c_info)
+                else:
+                    logger.debug(f"{getter} found no {str(c_info)} checksum")
         getters_by_quality = [
             Files._get_checksum_from_sibling_file,
             Files._get_checksum_from_extension,
@@ -187,16 +197,6 @@ class Files:
         all_types_with_priority = list(
             dict.fromkeys([preferred_type, *(map(lambda t: t.value, SupportedChecksums))])
         )
-        for c_info in all_types_with_priority:
-            for getter in getters_by_quality:
-                checksum: str = getter(url, c_info, filename)
-                if checksum is not None:
-                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
-                    return (checksum, c_info)
-                else:
-                    logger.debug(f"{getter} found no {str(c_info)} checksum")
-
-        return (None, None)
 
     @staticmethod
     def _get_checksum_from_sibling_file(
