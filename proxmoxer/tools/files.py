@@ -161,9 +161,9 @@ class Files:
         upid = self._prox.nodes(self._node).storage(self._storage)("download-url").post(**params)
 
         if blocking_status:
-            return Tasks.blocking_status(self._prox, upid)
-        else:
             return self._prox.nodes(self._node).tasks(upid).status.get()
+        else:
+            return Tasks.blocking_status(self._prox, upid)
 
     def get_file_info(self, url: str):
         try:
