@@ -66,59 +66,53 @@ class Files:
     def __repr__(self):
         return f"Files ({self._node}/{self._storage} at {self._prox})"
 
-    def upload_local_file_to_storage(
-        self,
-        filename: str,
-        do_checksum_check: bool = True,
-        blocking_status: bool = True,
-    ):
-        file_path = Path(filename)
-
-        if not file_path.is_file():
-            logger.error(f'"{file_path.absolute()}" does not exist or is not a file')
+    def upload_local_file_to_storage(self, filename: str, do_checksum_check:
+        bool=True, blocking_status: bool=True):
+        """Upload a local file to Proxmox storage
+    
+        Args:
+            filename: Path to local file to upload
+            do_checksum_check: Whether to verify file checksum (default: True)
+            blocking_status: Whether to wait for completion (default: True)
+    
+        Returns:
+            The upload task status
+        """
+        if not os.path.isfile(filename):
+            logger.error(f"File {filename} does not exist or is not a file")
             return None
 
-        # init to None in case errors cause no values to be set
-        upid: str = ""
-        checksum: str = None
-        checksum_type: str = None
+        checksum = None
+        checksum_type = None
+    
+        if do_checksum_check:
+            # Calculate checksum
+            checksum_type = SupportedChecksums.SHA256.value.name
+            hash_obj = hashlib.sha256()
+            try:
+                with open(filename, 'rb') as f:
+                    while chunk := f.read(CHECKSUM_CHUNK_SIZE):
+                        hash_obj.update(chunk)
+                checksum = hash_obj.hexdigest()
+            except IOError as e:
+                logger.error(f"Error reading file {filename}: {e}")
+                return None
 
+        # Prepare upload parameters
+        params = {
+            "content": "iso" if filename.endswith(".iso") else "vztmpl",
+            "filename": os.path.basename(filename),
+        }
+        if checksum:
+            params["checksum"] = checksum
+            params["checksum-algorithm"] = checksum_type
+
+        # Upload the file
         try:
-            with open(file_path.absolute(), "rb") as f_obj:
-                if do_checksum_check:
-                    # iterate through SupportedChecksums and find the first one in hashlib.algorithms_available
-                    for checksum_info in (v.value for v in SupportedChecksums):
-                        if checksum_info.name in hashlib.algorithms_available:
-                            checksum_type = checksum_info.name
-                            break
-
-                    if checksum_type is None:
-                        logger.warning(
-                            "There are no Proxmox supported checksums which are supported by hashlib. Skipping checksum validation"
-                        )
-                    else:
-                        h = hashlib.new(checksum_type)
-
-                        # Iterate through the file in CHECKSUM_CHUNK_SIZE size
-                        for byte_block in iter(lambda: f_obj.read(CHECKSUM_CHUNK_SIZE), b""):
-                            h.update(byte_block)
-                        checksum = h.hexdigest()
-                        logger.debug(
-                            f"The {checksum_type} checksum of {file_path.absolute()} is {checksum}"
-                        )
-
-                        # reset to the start of the file so the upload can use the same file handle
-                        f_obj.seek(0)
-
-                params = {
-                    "content": "iso" if file_path.absolute().name.endswith("iso") else "vztmpl",
-                    "checksum-algorithm": checksum_type,
-                    "checksum": checksum,
-                    "filename": f_obj,
-                }
-                upid = self._prox.nodes(self._node).storage(self._storage).upload.post(**params)
-        except OSError as e:
-            logger.error(e)
+            with open(filename, 'rb') as f:
+                upid = self._prox.nodes(self._node).storage(self._storage)("upload").post(**params, data=f)
+        except (IOError, ResourceException) as e:
+            logger.error(f"Error uploading file {filename}: {e}")
             return None
 
         if blocking_status:
