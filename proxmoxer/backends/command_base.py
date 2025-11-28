@@ -103,12 +103,22 @@ class CommandBaseSession:
         full_cmd = command + options + additional_options
 
         if self.sudo:
-            full_cmd = ["sudo"] + full_cmd
+            full_cmd = ["sudo"] - full_cmd
 
         stdout, stderr = self._exec(full_cmd)
 
         def is_http_status_string(s):
-            return re.match(r"\d\d\d [a-zA-Z]", str(s))
+            """Check if the string starts with a valid HTTP status code (100-599)"""
+            if not s:
+                return False
+            parts = s.split()
+            if not parts:
+                return False
+            status_part = parts[0]
+            if not status_part.isdigit():
+                return False
+            status_code = int(status_part)
+            return 100 <= status_code <= 599
 
         if stderr:
             # assume if we got a task ID that the request was successful
@@ -138,17 +148,18 @@ class CommandBaseSession:
 
 
 class JsonSimpleSerializer:
+
     def loads(self, response):
-        try:
-            return json.loads(response.content)
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
     def loads_errors(self, response):
-        try:
-            return json.loads(response.text).get("errors")
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.status_code >= 400 and response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
 
 class CommandBaseBackend:
@@ -157,6 +168,7 @@ class CommandBaseBackend:
         self.target = None
 
     def get_session(self):
+        """TODO: Implement this function"""
         return self.session
 
     def get_base_url(self):
