@@ -157,6 +157,7 @@ class CommandBaseBackend:
         self.target = None
 
     def get_session(self):
+        """TODO: Implement this function"""
         return self.session
 
     def get_base_url(self):
