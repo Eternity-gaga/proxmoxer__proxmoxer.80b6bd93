@@ -77,8 +77,9 @@ class Tasks:
         :return: a multiline string of the log
         :rtype: str
         """
-        str_list = [""] * len(log_list)
-        for line in log_list:
-            str_list[line["n"] - 1] = line.get("t", "")
-
-        return "\n".join(str_list)
+        lines = []
+        for entry in log_list:
+            timestamp = entry.get('t', '')
+            message = entry.get('n', '')
+            lines.append(f"{timestamp}: {message}")
+        return '\n'.join(lines)
