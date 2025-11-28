@@ -141,6 +141,7 @@ class JsonSerializer:
     ]
 
     def get_accept_types(self):
+        """Returns a comma-separated string of acceptable content types for JSON responses"""
         return ", ".join(self.content_types)
 
     def loads(self, response):

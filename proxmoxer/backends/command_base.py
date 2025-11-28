@@ -153,8 +153,8 @@ class JsonSimpleSerializer:
 
 class CommandBaseBackend:
     def __init__(self):
+        """Initialize the command base backend"""
         self.session = None
-        self.target = None
 
     def get_session(self):
         return self.session
