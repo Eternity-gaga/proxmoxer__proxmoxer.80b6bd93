@@ -114,6 +114,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication with username, token name and token value"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name
