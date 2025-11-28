@@ -28,6 +28,12 @@ except ImportError:
 
 class ChecksumInfo:
     def __init__(self, name: str, hex_size: int):
+        """Initialize a ChecksumInfo object with algorithm name and hex size
+    
+        Args:
+            name: The name of the checksum algorithm (e.g. 'sha256')
+            hex_size: The number of hexadecimal digits in the checksum
+        """
         self.name = name
         self.hex_size = hex_size
 
