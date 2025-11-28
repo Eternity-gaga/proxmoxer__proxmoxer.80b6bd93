@@ -35,7 +35,8 @@ class ChecksumInfo:
         return self.name
 
     def __repr__(self):
-        return f"{self.name} ({self.hex_size} digits)"
+        """Returns a string representation of the ChecksumInfo object"""
+        return f"ChecksumInfo(name='{self.name}', hex_size={self.hex_size})"
 
 
 class SupportedChecksums(Enum):
