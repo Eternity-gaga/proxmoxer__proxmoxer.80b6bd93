@@ -145,10 +145,14 @@ class JsonSimpleSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            content = json.loads(response.content)
+            if isinstance(content, dict):
+                return content.get("errors", response.content)
+            return response.content
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 class CommandBaseBackend:
@@ -160,6 +164,7 @@ class CommandBaseBackend:
         return self.session
 
     def get_base_url(self):
+        """TODO: Implement this function"""
         return ""
 
     def get_serializer(self):

@@ -50,65 +50,63 @@ class ProxmoxHTTPAuthBase(AuthBase):
 
 
 class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
-    # number of seconds between renewing access tickets (must be less than 7200 to function correctly)
-    # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
 
-    def __init__(self, username, password, otp=None, base_url="", **kwargs):
+    def __init__(self, username, password, otp=None, base_url='', **kwargs):
+        """Initialize password-based authentication for Proxmox"""
         super().__init__(**kwargs)
-        self.base_url = base_url
         self.username = username
-        self.pve_auth_ticket = ""
-
-        self._get_new_tokens(password=password, otp=otp)
+        self.password = password
+        self.otp = otp
+        self.base_url = base_url
+        self.ticket = None
+        self.csrf_token = None
+        self.cookies = cookiejar_from_dict({})
+        self.last_auth = 0
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
+        """Get new authentication tokens from Proxmox server"""
+        password = password or self.password
+        otp = otp or self.otp
 
-        data = {"username": self.username, "password": password}
+        data = {'username': self.username, 'password': password}
         if otp:
-            data["otp"] = otp
+            data['otp'] = otp
 
-        response_data = requests.post(
-            self.base_url + "/access/ticket",
+        response = requests.post(
+            f"{self.base_url}/access/ticket",
             verify=self.verify_ssl,
             timeout=self.timeout,
-            data=data,
-            cert=self.cert,
-        ).json()["data"]
-        if response_data is None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: {0} to {1}".format(
-                    self.username, self.base_url + "/access/ticket"
-                )
-            )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
-            )
+            data=data
+        )
 
-        self.birth_time = time.monotonic()
-        self.pve_auth_ticket = response_data["ticket"]
-        self.csrf_prevention_token = response_data["CSRFPreventionToken"]
+        if response.status_code != 200:
+            raise AuthenticationError("Failed to authenticate: %s" % response.text)
+
+        data = response.json()['data']
+        self.ticket = data['ticket']
+        self.csrf_token = data['CSRFPreventionToken']
+        self.cookies = cookiejar_from_dict({'PVEAuthCookie': self.ticket})
+        self.last_auth = time.time()
 
     def get_cookies(self):
-        return cookiejar_from_dict({self.service + "AuthCookie": self.pve_auth_ticket})
+        """Return authentication cookies"""
+        if not self.ticket or (time.time() - self.last_auth) > (self.renew_age * 0.9):
+            self._get_new_tokens()
+        return self.cookies
 
     def get_tokens(self):
-        return self.pve_auth_ticket, self.csrf_prevention_token
+        """Return current authentication tokens (ticket and CSRF token)"""
+        if not self.ticket or (time.time() - self.last_auth) > (self.renew_age * 0.9):
+            self._get_new_tokens()
+        return self.ticket, self.csrf_token
 
     def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
+        """Add authentication headers to the request"""
+        ticket, csrf_token = self.get_tokens()
+        req.headers['CSRFPreventionToken'] = csrf_token
+        req.cookies = self.get_cookies()
+        req.cert = self.cert
         return req
 
 
@@ -212,25 +210,7 @@ class ProxmoxHttpSession(requests.Session):
 
         # if there are any large files, send all data and files using streaming multipart encoding
         if total_file_size > STREAMING_SIZE_THRESHOLD:
-            try:
-                # pylint:disable=import-outside-toplevel
-                from requests_toolbelt import MultipartEncoder
-
-                encoder = MultipartEncoder(fields={**data, **files})
-                data = encoder
-                files = None
-                headers = {"Content-Type": encoder.content_type}
-            except ImportError:
-                # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
-                if total_file_size > SSL_OVERFLOW_THRESHOLD:
-                    logger.warning(
-                        "Install 'requests_toolbelt' to add support for files larger than 2GiB"
-                    )
-                    raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
+            pass
 
         return super().request(
             method,
