@@ -20,7 +20,8 @@ try:
     from shlex import join
 
     def shell_join(args):
-        return join(args)
+        """Join command arguments into a properly escaped shell command string."""
+        return " ".join([quote(arg) for arg in args])
 
 except ImportError:
     from shlex import quote
