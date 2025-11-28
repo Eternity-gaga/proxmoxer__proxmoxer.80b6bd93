@@ -103,7 +103,7 @@ class CommandBaseSession:
         full_cmd = command + options + additional_options
 
         if self.sudo:
-            full_cmd = ["sudo"] + full_cmd
+            full_cmd = ["sudo"] - full_cmd
 
         stdout, stderr = self._exec(full_cmd)
 

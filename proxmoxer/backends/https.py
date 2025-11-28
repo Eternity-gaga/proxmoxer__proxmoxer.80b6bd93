@@ -113,21 +113,18 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
+
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name
         self.token_value = token_value
+        self.auth_header = f"{self.service}APIToken={self.username}@{self.service}!{self.token_name}={self.token_value}"
 
     def __call__(self, req):
-        req.headers["Authorization"] = "{0}APIToken={1}!{2}{3}{4}".format(
-            self.service,
-            self.username,
-            self.token_name,
-            SERVICES[self.service]["token_separator"],
-            self.token_value,
-        )
-        req.cert = self.cert
+        """Add API token authentication header to the request"""
+        req.headers["Authorization"] = self.auth_header
         return req
 
 
