@@ -220,9 +220,8 @@ class Files:
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
 
     @staticmethod
-    def _get_checksum_from_extension(
-        url: str, checksum_info: ChecksumInfo, filename: Optional[str] = None
-    ) -> Optional[str]:
+    def _get_checksum_from_extension(url: str, checksum_info: ChecksumInfo,
+        filename: Optional[str]=None) ->Optional[str]:
         """
         Uses a checksum file with a checksum extension added to the target file to discover the checksum
 
@@ -235,7 +234,7 @@ class Files:
         :return: a string of the checksum if found, else None
         :rtype: str | None
         """
-        sumfile_url = url + "." + checksum_info.name
+        sumfile_url = url + "." + checksum_info.name.lower()
         filename = filename or os.path.basename(urlparse(url).path)
 
         return Files._get_checksum_helper(sumfile_url, filename, checksum_info)
