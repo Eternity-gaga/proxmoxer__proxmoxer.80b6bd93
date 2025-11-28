@@ -170,6 +170,7 @@ class ProxmoxResource:
         return self(args)._request("POST", data=data)
 
     def put(self, *args, **data):
+        """TODO: Implement this function"""
         return self(args)._request("PUT", data=data)
 
     def delete(self, *args, **params):
