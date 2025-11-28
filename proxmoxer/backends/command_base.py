@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = command + additional_options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
