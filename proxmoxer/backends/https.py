@@ -54,13 +54,14 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
 
-    def __init__(self, username, password, otp=None, base_url="", **kwargs):
+    def __init__(self, username, password, otp=None, base_url='', **kwargs):
+        """Initialize Proxmox HTTP authentication with username, password and optional OTP"""
         super().__init__(**kwargs)
-        self.base_url = base_url
         self.username = username
-        self.pve_auth_ticket = ""
-
-        self._get_new_tokens(password=password, otp=otp)
+        self.password = password
+        self.otp = otp
+        self.base_url = base_url
+        self._get_new_tokens(password, otp)
 
     def _get_new_tokens(self, password=None, otp=None):
         if password is None:
