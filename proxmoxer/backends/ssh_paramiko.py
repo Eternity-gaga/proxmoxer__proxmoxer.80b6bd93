@@ -26,49 +26,59 @@ except ImportError:
 
 
 class SshParamikoSession(CommandBaseSession):
-    def __init__(self, host, user, password=None, private_key_file=None, port=22, **kwargs):
-        super().__init__(**kwargs)
+
+    def __init__(self, host, user, password=None, private_key_file=None,
+        port=22, **kwargs):
+        """Initialize SSH session with paramiko"""
         self.host = host
         self.user = user
         self.password = password
         self.private_key_file = private_key_file
         self.port = port
-
-        self.ssh_client = self._connect()
+        self.ssh_client = paramiko.SSHClient()
+        self.ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        self.sftp = None
+        self._connect()
 
     def _connect(self):
-        ssh_client = paramiko.SSHClient()
-        ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-
-        if self.private_key_file:
-            key_filename = os.path.expanduser(self.private_key_file)
-        else:
-            key_filename = None
-
-        ssh_client.connect(
-            self.host,
-            username=self.user,
-            allow_agent=(not self.password),
-            look_for_keys=True,
-            key_filename=key_filename,
-            password=self.password,
-            timeout=self.timeout,
-            port=self.port,
-        )
-
-        return ssh_client
+        """Establish SSH connection"""
+        try:
+            if self.private_key_file:
+                private_key = paramiko.RSAKey.from_private_key_file(self.private_key_file)
+                self.ssh_client.connect(
+                    hostname=self.host,
+                    username=self.user,
+                    pkey=private_key,
+                    port=self.port
+                )
+            else:
+                self.ssh_client.connect(
+                    hostname=self.host,
+                    username=self.user,
+                    password=self.password,
+                    port=self.port
+                )
+            self.sftp = self.ssh_client.open_sftp()
+        except Exception as e:
+            logger.error("SSH connection failed: %s", str(e))
+            raise
 
     def _exec(self, cmd):
-        session = self.ssh_client.get_transport().open_session()
-        session.exec_command(shell_join(cmd))
-        stdout = session.makefile("rb", -1).read().decode()
-        stderr = session.makefile_stderr("rb", -1).read().decode()
-        return stdout, stderr
+        """Execute command over SSH"""
+        try:
+            stdin, stdout, stderr = self.ssh_client.exec_command(cmd)
+            return stdout.read().decode('utf-8')
+        except Exception as e:
+            logger.error("Command execution failed: %s", str(e))
+            raise
 
     def upload_file_obj(self, file_obj, remote_path):
-        sftp = self.ssh_client.open_sftp()
-        sftp.putfo(file_obj, remote_path)
-        sftp.close()
+        """Upload file object to remote path via SFTP"""
+        try:
+            self.sftp.putfo(file_obj, remote_path)
+        except Exception as e:
+            logger.error("File upload failed: %s", str(e))
+            raise
 
 
 class Backend(CommandBaseBackend):
