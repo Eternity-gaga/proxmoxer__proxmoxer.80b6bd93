@@ -142,14 +142,6 @@ class Files:
         if checksum is None and checksum_type is None:
             checksum, checksum_info = self.get_checksums_from_file_url(url, filename)
             checksum_type = checksum_info.name if checksum_info else None
-        elif checksum is None or checksum_type is None:
-            logger.error(
-                "Must pass both checksum and checksum_type or leave both None for auto-discovery"
-            )
-            return None
-
-        if checksum is None or checksum_type is None:
-            logger.warning("Unable to discover checksum. Will not do checksum validation")
 
         params = {
             "checksum-algorithm": checksum_type,
