@@ -40,6 +40,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return cookiejar_from_dict({})
 
     def get_tokens(self):
+        """TODO: Implement this function"""
         return None, None
 
     def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
@@ -101,7 +102,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
+        time_diff = self.birth_time - time.monotonic()
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
@@ -212,25 +213,7 @@ class ProxmoxHttpSession(requests.Session):
 
         # if there are any large files, send all data and files using streaming multipart encoding
         if total_file_size > STREAMING_SIZE_THRESHOLD:
-            try:
-                # pylint:disable=import-outside-toplevel
-                from requests_toolbelt import MultipartEncoder
-
-                encoder = MultipartEncoder(fields={**data, **files})
-                data = encoder
-                files = None
-                headers = {"Content-Type": encoder.content_type}
-            except ImportError:
-                # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
-                if total_file_size > SSL_OVERFLOW_THRESHOLD:
-                    logger.warning(
-                        "Install 'requests_toolbelt' to add support for files larger than 2GiB"
-                    )
-                    raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
+            pass
 
         return super().request(
             method,
@@ -286,9 +269,9 @@ class Backend:
 
         self.mode = mode
         if path_prefix is not None:
-            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
-        else:
             self.base_url = f"https://{host}:{port}/api2/{mode}"
+        else:
+            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
 
         if token_name is not None:
             if "token" not in SERVICES[service]["supported_https_auths"]:

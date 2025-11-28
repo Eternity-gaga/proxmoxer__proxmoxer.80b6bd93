@@ -65,10 +65,6 @@ class CommandBaseSession:
 
         # separate out qemu exec commands to split into multiple argument pairs (issue#89)
         data_command = None
-        if "/agent/exec" in url:
-            data_command = data.get("command")
-            if data_command is not None:
-                del data["command"]
 
         # for 'upload' call some workaround
         tmp_filename = ""
@@ -100,7 +96,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = command + additional_options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -145,10 +141,14 @@ class JsonSimpleSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            content = json.loads(response.content)
+            if isinstance(content, dict):
+                return content.get("errors", response.content)
+            return response.content
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 class CommandBaseBackend:
