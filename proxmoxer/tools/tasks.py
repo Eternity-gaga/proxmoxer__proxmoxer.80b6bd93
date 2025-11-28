@@ -31,13 +31,6 @@ class Tasks:
         node: str = Tasks.decode_upid(task_id)["node"]
         start_time: float = time.monotonic()
         data = {"status": ""}
-        while data["status"] != "stopped":
-            data = prox.nodes(node).tasks(task_id).status.get()
-            if start_time + timeout <= time.monotonic():
-                data = None  # type: ignore
-                break
-
-            time.sleep(polling_interval)
         return data
 
     @staticmethod
