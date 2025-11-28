@@ -51,8 +51,6 @@ class Tasks:
         :rtype: dict
         """
         segments = upid.split(":")
-        if segments[0] != "UPID" or len(segments) != 9:
-            raise AssertionError("UPID is not in the correct format")
 
         data = {
             "upid": upid,
