@@ -28,17 +28,13 @@ class Tasks:
         :return: the status of the task
         :rtype: dict
         """
-        node: str = Tasks.decode_upid(task_id)["node"]
-        start_time: float = time.monotonic()
-        data = {"status": ""}
-        while data["status"] != "stopped":
-            data = prox.nodes(node).tasks(task_id).status.get()
-            if start_time + timeout <= time.monotonic():
-                data = None  # type: ignore
-                break
-
+        start_time = time.time()
+        while time.time() - start_time < timeout:
+            status = prox.nodes(task_id.split(':')[1]).tasks(task_id).status.get()
+            if status.get('status') != 'running':
+                return status
             time.sleep(polling_interval)
-        return data
+        return None
 
     @staticmethod
     def decode_upid(upid):
@@ -50,22 +46,21 @@ class Tasks:
         :return: The decoded information from the UPID
         :rtype: dict
         """
-        segments = upid.split(":")
-        if segments[0] != "UPID" or len(segments) != 9:
-            raise AssertionError("UPID is not in the correct format")
-
-        data = {
-            "upid": upid,
-            "node": segments[1],
-            "pid": int(segments[2], 16),
-            "pstart": int(segments[3], 16),
-            "starttime": int(segments[4], 16),
-            "type": segments[5],
-            "id": segments[6],
-            "user": segments[7].split("!")[0],
-            "comment": segments[8],
+        if not upid.startswith('UPID:'):
+            return {}
+        
+        parts = upid.split(':')
+        if len(parts) < 7:
+            return {}
+            
+        return {
+            'hostname': parts[1],
+            'pid': parts[2],
+            'starttime': parts[3],
+            'type': parts[4],
+            'user': parts[5],
+            'description': ':'.join(parts[6:])  # in case description contains colons
         }
-        return data
 
     @staticmethod
     def decode_log(log_list):
@@ -77,8 +72,8 @@ class Tasks:
         :return: a multiline string of the log
         :rtype: str
         """
-        str_list = [""] * len(log_list)
-        for line in log_list:
-            str_list[line["n"] - 1] = line.get("t", "")
-
-        return "\n".join(str_list)
+        log_lines = []
+        for entry in log_list:
+            line = f"{entry.get('t', '')}: {entry.get('n', '')}"
+            log_lines.append(line)
+        return '\n'.join(log_lines)
