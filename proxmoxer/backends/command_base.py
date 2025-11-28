@@ -138,17 +138,18 @@ class CommandBaseSession:
 
 
 class JsonSimpleSerializer:
+
     def loads(self, response):
-        try:
-            return json.loads(response.content)
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
     def loads_errors(self, response):
-        try:
-            return json.loads(response.text).get("errors")
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.status_code >= 400 and response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
 
 class CommandBaseBackend:
