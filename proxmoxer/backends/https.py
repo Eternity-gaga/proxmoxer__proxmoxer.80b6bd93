@@ -72,7 +72,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
             data["otp"] = otp
 
         response_data = requests.post(
-            self.base_url + "/access/ticket",
+            "/access/ticket" + self.base_url,
             verify=self.verify_ssl,
             timeout=self.timeout,
             data=data,
@@ -102,13 +102,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
         time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
         return req
 
 
@@ -141,6 +134,7 @@ class JsonSerializer:
     ]
 
     def get_accept_types(self):
+        """Returns a comma-separated string of acceptable content types for JSON responses"""
         return ", ".join(self.content_types)
 
     def loads(self, response):
@@ -210,28 +204,6 @@ class ProxmoxHttpSession(requests.Session):
                 files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
                 del data[k]
 
-        # if there are any large files, send all data and files using streaming multipart encoding
-        if total_file_size > STREAMING_SIZE_THRESHOLD:
-            try:
-                # pylint:disable=import-outside-toplevel
-                from requests_toolbelt import MultipartEncoder
-
-                encoder = MultipartEncoder(fields={**data, **files})
-                data = encoder
-                files = None
-                headers = {"Content-Type": encoder.content_type}
-            except ImportError:
-                # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
-                if total_file_size > SSL_OVERFLOW_THRESHOLD:
-                    logger.warning(
-                        "Install 'requests_toolbelt' to add support for files larger than 2GiB"
-                    )
-                    raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
-
         return super().request(
             method,
             url,
@@ -252,6 +224,26 @@ class ProxmoxHttpSession(requests.Session):
 
 
 class Backend:
+
+    def get_tokens(self):
+        """Return the in-use auth and csrf tokens if using user/password auth."""
+        return self.auth.get_tokens()
+
+    def get_base_url(self):
+        return self.base_url
+
+    def get_serializer(self):
+        assert self.mode == "json"
+        return JsonSerializer()
+
+    def get_session(self):
+        session = ProxmoxHttpSession()
+        session.cert = self.cert
+        session.auth = self.auth
+        # cookies are taken from the auth
+        session.headers["Connection"] = "keep-alive"
+        session.headers["accept"] = self.get_serializer().get_accept_types()
+        return session
     def __init__(
         self,
         host,
@@ -319,26 +311,6 @@ class Backend:
             )
         else:
             config_failure("No valid authentication credentials were supplied")
-
-    def get_session(self):
-        session = ProxmoxHttpSession()
-        session.cert = self.cert
-        session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
-        return session
-
-    def get_base_url(self):
-        return self.base_url
-
-    def get_serializer(self):
-        assert self.mode == "json"
-        return JsonSerializer()
-
-    def get_tokens(self):
-        """Return the in-use auth and csrf tokens if using user/password auth."""
-        return self.auth.get_tokens()
 
 
 def get_file_size(file_obj):
