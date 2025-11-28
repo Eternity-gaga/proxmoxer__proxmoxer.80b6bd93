@@ -64,8 +64,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def _get_new_tokens(self, password=None, otp=None):
         if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
+            pass
 
         data = {"username": self.username, "password": password}
         if otp:
