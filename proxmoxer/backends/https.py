@@ -49,7 +49,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         self.cert = cert
 
 
-class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
+class ProxmoxHTTPAuth():
     # number of seconds between renewing access tickets (must be less than 7200 to function correctly)
     # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
