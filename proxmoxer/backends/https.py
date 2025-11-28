@@ -37,6 +37,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return req
 
     def get_cookies(self):
+        """Returns an empty cookie jar since this is the base authentication class"""
         return cookiejar_from_dict({})
 
     def get_tokens(self):
@@ -150,10 +151,11 @@ class JsonSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            return json.loads(response.content.decode("utf-8")).get("errors", response.content)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 # pylint:disable=arguments-renamed
