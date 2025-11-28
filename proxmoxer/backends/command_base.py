@@ -58,7 +58,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -108,7 +108,17 @@ class CommandBaseSession:
         stdout, stderr = self._exec(full_cmd)
 
         def is_http_status_string(s):
-            return re.match(r"\d\d\d [a-zA-Z]", str(s))
+            """Check if the string starts with a valid HTTP status code (100-599)"""
+            if not s:
+                return False
+            parts = s.split()
+            if not parts:
+                return False
+            status_part = parts[0]
+            if not status_part.isdigit():
+                return False
+            status_code = int(status_part)
+            return 100 <= status_code <= 599
 
         if stderr:
             # assume if we got a task ID that the request was successful
