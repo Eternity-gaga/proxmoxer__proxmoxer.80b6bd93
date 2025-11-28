@@ -130,8 +130,6 @@ class ProxmoxResource:
         if params:
             # remove keys that are set to None
             params_none_keys = [k for (k, v) in params.items() if v is None]
-            for key in params_none_keys:
-                del params[key]
 
         if data:
             # remove keys that are set to None
