@@ -40,6 +40,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return cookiejar_from_dict({})
 
     def get_tokens(self):
+        """TODO: Implement this function"""
         return None, None
 
     def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
@@ -114,6 +115,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication with username, token name and token value"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name

@@ -65,10 +65,6 @@ class CommandBaseSession:
 
         # separate out qemu exec commands to split into multiple argument pairs (issue#89)
         data_command = None
-        if "/agent/exec" in url:
-            data_command = data.get("command")
-            if data_command is not None:
-                del data["command"]
 
         # for 'upload' call some workaround
         tmp_filename = ""
