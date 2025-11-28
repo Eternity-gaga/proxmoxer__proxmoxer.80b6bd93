@@ -119,49 +119,34 @@ class ProxmoxResource:
         return ProxmoxResource(**kwargs)
 
     def _request(self, method, data=None, params=None):
-        url = self._store["base_url"]
-        if data:
-            logger.info(f"{method} {url} {data}")
-        else:
-            logger.info(f"{method} {url}")
+        """TODO: Implement this function"""
+        session = self._store["session"]
+        serializer = self._store["serializer"]
+        base_url = self._store["base_url"]
 
-        # passing None values to pvesh command breaks it, let's remove them just as requests library does
-        # helpful when dealing with function default values higher in the chain, no need to clean up in multiple places
-        if params:
-            # remove keys that are set to None
-            params_none_keys = [k for (k, v) in params.items() if v is None]
-            for key in params_none_keys:
-                del params[key]
+        if data is not None:
+            data = serializer.dumps(data)
 
-        if data:
-            # remove keys that are set to None
-            data_none_keys = [k for (k, v) in data.items() if v is None]
-            for key in data_none_keys:
-                del data[key]
-
-        resp = self._store["session"].request(method, url, data=data, params=params)
-        logger.debug(f"Status code: {resp.status_code}, output: {resp.content!r}")
+        resp = session.request(method, base_url, data=data, params=params)
+        content = resp.read()
 
         if resp.status_code >= 400:
-            if hasattr(resp, "reason"):
-                raise ResourceException(
-                    resp.status_code,
-                    httplib.responses.get(
-                        resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
-                    ),
-                    resp.reason,
-                    errors=(self._store["serializer"].loads_errors(resp)),
-                )
-            else:
-                raise ResourceException(
-                    resp.status_code,
-                    httplib.responses.get(
-                        resp.status_code, ANYEVENT_HTTP_STATUS_CODES.get(resp.status_code)
-                    ),
-                    resp.text,
-                )
-        elif 200 <= resp.status_code <= 299:
-            return self._store["serializer"].loads(resp)
+            errors = None
+            try:
+                errors = serializer.loads(content)
+            except ValueError:
+                pass
+            raise ResourceException(
+                resp.status_code,
+                resp.reason,
+                content.decode("utf-8", errors="replace") if content else "",
+                errors,
+            )
+
+        if not content:
+            return None
+
+        return serializer.loads(content)
 
     def get(self, *args, **params):
         return self(args)._request("GET", params=params)
