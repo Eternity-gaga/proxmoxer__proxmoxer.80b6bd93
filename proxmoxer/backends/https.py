@@ -42,7 +42,15 @@ class ProxmoxHTTPAuthBase(AuthBase):
     def get_tokens(self):
         return None, None
 
-    def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
+    def __init__(self, timeout=5, service='PVE', verify_ssl=False, cert=None):
+        """Initialize base authentication parameters
+    
+        Args:
+            timeout: HTTP request timeout in seconds (default: 5)
+            service: Proxmox service type (default: 'PVE')
+            verify_ssl: Whether to verify SSL certificates (default: False)
+            cert: Client certificate to use for authentication (default: None)
+        """
         self.timeout = timeout
         self.service = service
         self.verify_ssl = verify_ssl
@@ -373,14 +381,16 @@ def get_file_size_partial(file_obj):
     :rtype: int
     """
     # store existing file cursor location
-    starting_cursor = file_obj.tell()
+    current_cursor = file_obj.tell()
 
+    # seek to end of file
     file_obj.seek(0, os.SEEK_END)
-
-    # get number of byte between where the cursor was set and the end
-    size = file_obj.tell() - starting_cursor
+    total_size = file_obj.tell()
 
     # reset cursor
-    file_obj.seek(starting_cursor)
+    file_obj.seek(current_cursor)
 
-    return size
+    # calculate remaining bytes
+    remaining_bytes = total_size - current_cursor
+
+    return remaining_bytes

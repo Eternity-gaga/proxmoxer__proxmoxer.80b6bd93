@@ -26,15 +26,17 @@ except ImportError:
 
 
 class SshParamikoSession(CommandBaseSession):
-    def __init__(self, host, user, password=None, private_key_file=None, port=22, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, host, user, password=None, private_key_file=None, port=
+        22, **kwargs):
+        """TODO: Implement this function"""
         self.host = host
         self.user = user
         self.password = password
         self.private_key_file = private_key_file
         self.port = port
-
-        self.ssh_client = self._connect()
+        self.timeout = kwargs.pop('timeout', None)
+        self.ssh_client = None
+        super(SshParamikoSession, self).__init__(**kwargs)
 
     def _connect(self):
         ssh_client = paramiko.SSHClient()
