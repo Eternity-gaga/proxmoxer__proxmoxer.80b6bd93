@@ -132,28 +132,23 @@ class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
 
 
 class JsonSerializer:
-    content_types = [
-        "application/json",
-        "application/x-javascript",
-        "text/javascript",
-        "text/x-javascript",
-        "text/x-json",
-    ]
+    content_types = ['application/json', 'application/x-javascript',
+        'text/javascript', 'text/x-javascript', 'text/x-json']
 
     def get_accept_types(self):
+        """Return the content types that this serializer can handle"""
         return ", ".join(self.content_types)
 
     def loads(self, response):
-        try:
-            return json.loads(response.content.decode("utf-8"))["data"]
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """Parse JSON response content into Python object"""
+        return response.json()
 
     def loads_errors(self, response):
+        """Parse JSON error response content into Python object"""
         try:
-            return json.loads(response.text).get("errors")
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.json()
+        except ValueError:
+            return {"errors": response.text}
 
 
 # pylint:disable=arguments-renamed
