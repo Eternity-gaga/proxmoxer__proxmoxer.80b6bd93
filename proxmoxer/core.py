@@ -82,26 +82,6 @@ class AuthenticationError(Exception):
 
 
 class ProxmoxResource:
-    def __init__(self, **kwargs):
-        self._store = kwargs
-
-    def __repr__(self):
-        return f"ProxmoxResource ({self._store.get('base_url')})"
-
-    def __getattr__(self, item):
-        if item.startswith("_"):
-            raise AttributeError(item)
-
-        kwargs = self._store.copy()
-        kwargs["base_url"] = self.url_join(self._store["base_url"], item)
-
-        return ProxmoxResource(**kwargs)
-
-    def url_join(self, base, *args):
-        scheme, netloc, path, query, fragment = urlparse.urlsplit(base)
-        path = path if len(path) else "/"
-        path = posixpath.join(path, *[str(x) for x in args])
-        return urlparse.urlunsplit([scheme, netloc, path, query, fragment])
 
     def __call__(self, resource_id=None):
         if resource_id in (None, ""):
@@ -117,6 +97,14 @@ class ProxmoxResource:
             kwargs["base_url"] = self.url_join(self._store["base_url"], *resource_id)
 
         return ProxmoxResource(**kwargs)
+
+    def post(self, *args, **data):
+        return self(args)._request("POST", data=data)
+
+    def put(self, *args, **data):
+        return self(args)._request("PUT", data=data)
+    def __init__(self, **kwargs):
+        self._store = kwargs
 
     def _request(self, method, data=None, params=None):
         url = self._store["base_url"]
@@ -163,20 +151,32 @@ class ProxmoxResource:
         elif 200 <= resp.status_code <= 299:
             return self._store["serializer"].loads(resp)
 
-    def get(self, *args, **params):
-        return self(args)._request("GET", params=params)
+    def create(self, *args, **data):
+        return self.post(*args, **data)
 
-    def post(self, *args, **data):
-        return self(args)._request("POST", data=data)
+    def __repr__(self):
+        return f"ProxmoxResource ({self._store.get('base_url')})"
 
-    def put(self, *args, **data):
-        return self(args)._request("PUT", data=data)
+    def url_join(self, base, *args):
+        scheme, netloc, path, query, fragment = urlparse.urlsplit(base)
+        path = path if len(path) else "/"
+        path = posixpath.join(path, *[str(x) for x in args])
+        return urlparse.urlunsplit([scheme, netloc, path, query, fragment])
+
+    def __getattr__(self, item):
+        if item.startswith("_"):
+            raise AttributeError(item)
+
+        kwargs = self._store.copy()
+        kwargs["base_url"] = self.url_join(self._store["base_url"], item)
+
+        return ProxmoxResource(**kwargs)
 
     def delete(self, *args, **params):
         return self(args)._request("DELETE", params=params)
 
-    def create(self, *args, **data):
-        return self.post(*args, **data)
+    def get(self, *args, **params):
+        return self(args)._request("GET", params=params)
 
     def set(self, *args, **data):
         return self.put(*args, **data)
