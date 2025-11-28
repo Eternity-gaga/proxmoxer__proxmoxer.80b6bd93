@@ -42,14 +42,12 @@ class SupportedChecksums(Enum):
     """
     An Enum of the checksum types supported by Proxmox
     """
-
-    # ordered by preference for longer/stronger checksums first
-    SHA512 = ChecksumInfo("sha512", 128)
-    SHA256 = ChecksumInfo("sha256", 64)
-    SHA224 = ChecksumInfo("sha224", 56)
-    SHA384 = ChecksumInfo("sha384", 96)
-    MD5 = ChecksumInfo("md5", 32)
-    SHA1 = ChecksumInfo("sha1", 40)
+    SHA512 = ChecksumInfo('sha512', 128)
+    SHA256 = ChecksumInfo('sha256', 64)
+    SHA224 = ChecksumInfo('sha224', 56)
+    SHA384 = ChecksumInfo('sha384', 96)
+    MD5 = ChecksumInfo('md5', 32)
+    SHA1 = ChecksumInfo('sha1', 40)
 
 
 class Files:
