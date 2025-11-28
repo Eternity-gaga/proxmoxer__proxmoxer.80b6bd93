@@ -98,10 +98,6 @@ class Files:
                         )
                     else:
                         h = hashlib.new(checksum_type)
-
-                        # Iterate through the file in CHECKSUM_CHUNK_SIZE size
-                        for byte_block in iter(lambda: f_obj.read(CHECKSUM_CHUNK_SIZE), b""):
-                            h.update(byte_block)
                         checksum = h.hexdigest()
                         logger.debug(
                             f"The {checksum_type} checksum of {file_path.absolute()} is {checksum}"
