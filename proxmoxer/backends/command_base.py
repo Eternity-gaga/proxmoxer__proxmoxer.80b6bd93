@@ -20,7 +20,8 @@ try:
     from shlex import join
 
     def shell_join(args):
-        return join(args)
+        """Join command arguments into a properly escaped shell command string."""
+        return " ".join([quote(arg) for arg in args])
 
 except ImportError:
     from shlex import quote
@@ -58,7 +59,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +101,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -138,23 +139,24 @@ class CommandBaseSession:
 
 
 class JsonSimpleSerializer:
+
     def loads(self, response):
-        try:
-            return json.loads(response.content)
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
     def loads_errors(self, response):
-        try:
-            return json.loads(response.text).get("errors")
-        except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+        """TODO: Implement this function"""
+        if response.status_code >= 400 and response.content:
+            return json.loads(response.content.decode('utf-8'))
+        return None
 
 
 class CommandBaseBackend:
     def __init__(self):
+        """Initialize the command base backend"""
         self.session = None
-        self.target = None
 
     def get_session(self):
         return self.session
