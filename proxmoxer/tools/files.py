@@ -190,11 +190,6 @@ class Files:
         for c_info in all_types_with_priority:
             for getter in getters_by_quality:
                 checksum: str = getter(url, c_info, filename)
-                if checksum is not None:
-                    logger.info(f"{getter} found {str(c_info)} checksum {checksum}")
-                    return (checksum, c_info)
-                else:
-                    logger.debug(f"{getter} found no {str(c_info)} checksum")
 
         return (None, None)
 
