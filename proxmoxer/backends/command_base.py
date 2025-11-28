@@ -30,17 +30,21 @@ except ImportError:
 
 
 class Response:
+
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """Initialize a Response object with content and status code"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """Return string representation of the response including status code and content"""
+        return f"Response(status_code={self.status_code}, content={self.content})"
 
 
 class CommandBaseSession:
+
+    def upload_file_obj(self, file_obj, remote_path):
+        raise NotImplementedError()
     def __init__(
         self,
         service="PVE",
@@ -65,10 +69,6 @@ class CommandBaseSession:
 
         # separate out qemu exec commands to split into multiple argument pairs (issue#89)
         data_command = None
-        if "/agent/exec" in url:
-            data_command = data.get("command")
-            if data_command is not None:
-                del data["command"]
 
         # for 'upload' call some workaround
         tmp_filename = ""
@@ -95,8 +95,6 @@ class CommandBaseSession:
                 command_arr = data_command
             elif "Windows" not in platform.platform():
                 command_arr = shell_split(data_command)
-            for arg in command_arr:
-                option_pairs.append(("-command", arg))
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
@@ -132,9 +130,6 @@ class CommandBaseSession:
         if stdout:
             return Response(stdout, status_code)
         return Response(stderr, status_code)
-
-    def upload_file_obj(self, file_obj, remote_path):
-        raise NotImplementedError()
 
 
 class JsonSimpleSerializer:

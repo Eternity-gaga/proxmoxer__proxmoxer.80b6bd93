@@ -40,6 +40,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         return cookiejar_from_dict({})
 
     def get_tokens(self):
+        """TODO: Implement this function"""
         return None, None
 
     def __init__(self, timeout=5, service="PVE", verify_ssl=False, cert=None):
@@ -98,18 +99,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def get_tokens(self):
         return self.pve_auth_ticket, self.csrf_prevention_token
-
-    def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
-        return req
 
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
@@ -199,15 +188,10 @@ class ProxmoxHttpSession(requests.Session):
             # split qemu exec commands for proper parsing by PVE (issue#89)
             if k == "command" and url.endswith("agent/exec"):
                 if isinstance(v, list):
-                    data[k] = v
+                    pass
                 elif "Windows" not in platform.platform():
                     data[k] = shell_split(v)
             if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
                 del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
@@ -219,18 +203,17 @@ class ProxmoxHttpSession(requests.Session):
                 encoder = MultipartEncoder(fields={**data, **files})
                 data = encoder
                 files = None
-                headers = {"Content-Type": encoder.content_type}
             except ImportError:
                 # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
                 if total_file_size > SSL_OVERFLOW_THRESHOLD:
+                    logger.info(
+                        "Installing 'requests_toolbelt' will decrease memory used during upload"
+                    )
+                else:
                     logger.warning(
                         "Install 'requests_toolbelt' to add support for files larger than 2GiB"
                     )
                     raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
 
         return super().request(
             method,
