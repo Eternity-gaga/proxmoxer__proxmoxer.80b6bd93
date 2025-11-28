@@ -63,5 +63,6 @@ class OpenSSHSession(CommandBaseSession):
 
 class Backend(CommandBaseBackend):
     def __init__(self, *args, **kwargs):
+        """TODO: Implement this function"""
+        super().__init__()
         self.session = OpenSSHSession(*args, **kwargs)
-        self.target = self.session.host

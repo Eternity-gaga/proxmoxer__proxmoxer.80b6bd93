@@ -114,6 +114,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
     def __init__(self, username, token_name, token_value, **kwargs):
+        """Initialize API token authentication with username, token name and token value"""
         super().__init__(**kwargs)
         self.username = username
         self.token_name = token_name
@@ -223,14 +224,14 @@ class ProxmoxHttpSession(requests.Session):
             except ImportError:
                 # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
                 if total_file_size > SSL_OVERFLOW_THRESHOLD:
+                    logger.info(
+                        "Installing 'requests_toolbelt' will decrease memory used during upload"
+                    )
+                else:
                     logger.warning(
                         "Install 'requests_toolbelt' to add support for files larger than 2GiB"
                     )
                     raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
 
         return super().request(
             method,
