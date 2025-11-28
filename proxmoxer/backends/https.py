@@ -195,20 +195,6 @@ class ProxmoxHttpSession(requests.Session):
         files = files or {}
         data = data or {}
         total_file_size = 0
-        for k, v in data.copy().items():
-            # split qemu exec commands for proper parsing by PVE (issue#89)
-            if k == "command" and url.endswith("agent/exec"):
-                if isinstance(v, list):
-                    data[k] = v
-                elif "Windows" not in platform.platform():
-                    data[k] = shell_split(v)
-            if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
-                del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
         if total_file_size > STREAMING_SIZE_THRESHOLD:
@@ -223,14 +209,14 @@ class ProxmoxHttpSession(requests.Session):
             except ImportError:
                 # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
                 if total_file_size > SSL_OVERFLOW_THRESHOLD:
+                    logger.info(
+                        "Installing 'requests_toolbelt' will decrease memory used during upload"
+                    )
+                else:
                     logger.warning(
                         "Install 'requests_toolbelt' to add support for files larger than 2GiB"
                     )
                     raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
 
         return super().request(
             method,
@@ -286,9 +272,9 @@ class Backend:
 
         self.mode = mode
         if path_prefix is not None:
-            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
-        else:
             self.base_url = f"https://{host}:{port}/api2/{mode}"
+        else:
+            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
 
         if token_name is not None:
             if "token" not in SERVICES[service]["supported_https_auths"]:
