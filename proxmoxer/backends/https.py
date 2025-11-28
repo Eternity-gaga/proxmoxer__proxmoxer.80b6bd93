@@ -102,13 +102,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
         time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
         return req
 
 
@@ -141,6 +134,7 @@ class JsonSerializer:
     ]
 
     def get_accept_types(self):
+        """Returns a comma-separated string of acceptable content types for JSON responses"""
         return ", ".join(self.content_types)
 
     def loads(self, response):
@@ -195,20 +189,6 @@ class ProxmoxHttpSession(requests.Session):
         files = files or {}
         data = data or {}
         total_file_size = 0
-        for k, v in data.copy().items():
-            # split qemu exec commands for proper parsing by PVE (issue#89)
-            if k == "command" and url.endswith("agent/exec"):
-                if isinstance(v, list):
-                    data[k] = v
-                elif "Windows" not in platform.platform():
-                    data[k] = shell_split(v)
-            if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
-                del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
         if total_file_size > STREAMING_SIZE_THRESHOLD:
@@ -252,6 +232,26 @@ class ProxmoxHttpSession(requests.Session):
 
 
 class Backend:
+
+    def get_tokens(self):
+        """Return the in-use auth and csrf tokens if using user/password auth."""
+        return self.auth.get_tokens()
+
+    def get_base_url(self):
+        return self.base_url
+
+    def get_serializer(self):
+        assert self.mode == "json"
+        return JsonSerializer()
+
+    def get_session(self):
+        session = ProxmoxHttpSession()
+        session.cert = self.cert
+        session.auth = self.auth
+        # cookies are taken from the auth
+        session.headers["Connection"] = "keep-alive"
+        session.headers["accept"] = self.get_serializer().get_accept_types()
+        return session
     def __init__(
         self,
         host,
@@ -286,9 +286,9 @@ class Backend:
 
         self.mode = mode
         if path_prefix is not None:
-            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
-        else:
             self.base_url = f"https://{host}:{port}/api2/{mode}"
+        else:
+            self.base_url = f"https://{host}:{port}/{path_prefix}/api2/{mode}"
 
         if token_name is not None:
             if "token" not in SERVICES[service]["supported_https_auths"]:
@@ -319,26 +319,6 @@ class Backend:
             )
         else:
             config_failure("No valid authentication credentials were supplied")
-
-    def get_session(self):
-        session = ProxmoxHttpSession()
-        session.cert = self.cert
-        session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
-        return session
-
-    def get_base_url(self):
-        return self.base_url
-
-    def get_serializer(self):
-        assert self.mode == "json"
-        return JsonSerializer()
-
-    def get_tokens(self):
-        """Return the in-use auth and csrf tokens if using user/password auth."""
-        return self.auth.get_tokens()
 
 
 def get_file_size(file_obj):

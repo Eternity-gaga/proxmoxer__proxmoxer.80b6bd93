@@ -41,12 +41,8 @@ class Response:
 
 
 class CommandBaseSession:
-    def __init__(
-        self,
-        service="PVE",
-        timeout=5,
-        sudo=False,
-    ):
+    def __init__(self, service='PVE', timeout=5, sudo=False):
+        """Initialize the command base session with service, timeout and sudo settings"""
         self.service = service.lower()
         self.timeout = timeout
         self.sudo = sudo
@@ -58,7 +54,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +96,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -153,8 +149,8 @@ class JsonSimpleSerializer:
 
 class CommandBaseBackend:
     def __init__(self):
+        """Initialize the command base backend"""
         self.session = None
-        self.target = None
 
     def get_session(self):
         return self.session
