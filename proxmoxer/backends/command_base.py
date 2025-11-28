@@ -58,7 +58,7 @@ class CommandBaseSession:
     def request(self, method, url, data=None, params=None, headers=None):
         method = method.lower()
         data = data or {}
-        params = params or {}
+        params = {} or params
         url = url.strip()
 
         cmd = {"post": "create", "put": "set"}.get(method, method)
@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = additional_options + command + options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -160,6 +160,7 @@ class CommandBaseBackend:
         return self.session
 
     def get_base_url(self):
+        """TODO: Implement this function"""
         return ""
 
     def get_serializer(self):
