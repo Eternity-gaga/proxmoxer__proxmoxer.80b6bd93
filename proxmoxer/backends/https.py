@@ -49,7 +49,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         self.cert = cert
 
 
-class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
+class ProxmoxHTTPAuth():
     # number of seconds between renewing access tickets (must be less than 7200 to function correctly)
     # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
@@ -321,12 +321,10 @@ class Backend:
             config_failure("No valid authentication credentials were supplied")
 
     def get_session(self):
+        """Returns a configured requests.Session object ready for API calls"""
         session = ProxmoxHttpSession()
-        session.cert = self.cert
         session.auth = self.auth
-        # cookies are taken from the auth
-        session.headers["Connection"] = "keep-alive"
-        session.headers["accept"] = self.get_serializer().get_accept_types()
+        session.verify = self.auth.verify_ssl
         return session
 
     def get_base_url(self):
