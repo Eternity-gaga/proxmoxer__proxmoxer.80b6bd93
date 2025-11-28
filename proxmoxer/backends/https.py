@@ -150,10 +150,11 @@ class JsonSerializer:
             return {"errors": response.content}
 
     def loads_errors(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.text).get("errors")
+            return json.loads(response.content.decode("utf-8")).get("errors", response.content)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
 
 # pylint:disable=arguments-renamed
