@@ -99,18 +99,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     def get_tokens(self):
         return self.pve_auth_ticket, self.csrf_prevention_token
 
-    def __call__(self, req):
-        # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
-        if time_diff >= self.renew_age:
-            logger.debug(f"refreshing ticket (age {time_diff})")
-            self._get_new_tokens()
-
-        # only attach CSRF token if needed (reduce interception risk)
-        if req.method != "GET":
-            req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
-        return req
-
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
     def __init__(self, username, token_name, token_value, **kwargs):
@@ -158,97 +146,62 @@ class JsonSerializer:
 
 # pylint:disable=arguments-renamed
 class ProxmoxHttpSession(requests.Session):
-    def request(
-        self,
-        method,
-        url,
-        params=None,
-        data=None,
-        headers=None,
-        cookies=None,
-        files=None,
-        auth=None,
-        timeout=None,
-        allow_redirects=True,
-        proxies=None,
-        hooks=None,
-        stream=None,
-        verify=None,
-        cert=None,
-        serializer=None,
-    ):
-        a = auth or self.auth
-        c = cookies or self.cookies
 
-        # set verify flag from auth if request does not have this parameter explicitly
-        if verify is None:
-            verify = a.verify_ssl
+    def request(self, method, url, params=None, data=None, headers=None,
+        cookies=None, files=None, auth=None, timeout=None, allow_redirects=
+        True, proxies=None, hooks=None, stream=None, verify=None, cert=None,
+        serializer=None):
+        """Send a request with Proxmox-specific handling."""
+        if headers is None:
+            headers = {}
 
-        if timeout is None:
-            timeout = a.timeout
+        # Handle file uploads with streaming for large files
+        if files:
+            file_size = 0
+            for _, file_tuple in files.items():
+                if isinstance(file_tuple, tuple) and len(file_tuple) >= 2:
+                    file_obj = file_tuple[1]
+                    if hasattr(file_obj, 'read'):
+                        file_size = max(file_size, get_file_size_partial(file_obj))
 
-        # pull cookies from auth if not present
-        if (not c) and a:
-            cookies = a.get_cookies()
+            if file_size > STREAMING_SIZE_THRESHOLD:
+                stream = True
 
-        # filter out streams
-        files = files or {}
-        data = data or {}
-        total_file_size = 0
-        for k, v in data.copy().items():
-            # split qemu exec commands for proper parsing by PVE (issue#89)
-            if k == "command" and url.endswith("agent/exec"):
-                if isinstance(v, list):
-                    data[k] = v
-                elif "Windows" not in platform.platform():
-                    data[k] = shell_split(v)
-            if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
+        # Get cookies from auth if available
+        if auth and hasattr(auth, 'get_cookies'):
+            auth_cookies = auth.get_cookies()
+            if cookies:
+                cookies.update(auth_cookies)
+            else:
+                cookies = auth_cookies
 
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
-                del data[k]
-
-        # if there are any large files, send all data and files using streaming multipart encoding
-        if total_file_size > STREAMING_SIZE_THRESHOLD:
-            try:
-                # pylint:disable=import-outside-toplevel
-                from requests_toolbelt import MultipartEncoder
-
-                encoder = MultipartEncoder(fields={**data, **files})
-                data = encoder
-                files = None
-                headers = {"Content-Type": encoder.content_type}
-            except ImportError:
-                # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
-                if total_file_size > SSL_OVERFLOW_THRESHOLD:
-                    logger.warning(
-                        "Install 'requests_toolbelt' to add support for files larger than 2GiB"
-                    )
-                    raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
-
-        return super().request(
-            method,
-            url,
-            params,
-            data,
-            headers,
-            cookies,
-            files,
-            auth,
-            timeout,
-            allow_redirects,
-            proxies,
-            hooks,
-            stream,
-            verify,
-            cert,
+        # Make the request using parent class
+        response = super().request(
+            method=method,
+            url=url,
+            params=params,
+            data=data,
+            headers=headers,
+            cookies=cookies,
+            files=files,
+            auth=auth,
+            timeout=timeout,
+            allow_redirects=allow_redirects,
+            proxies=proxies,
+            hooks=hooks,
+            stream=stream,
+            verify=verify,
+            cert=cert
         )
+
+        # Process response with serializer if available
+        if serializer and hasattr(serializer, 'loads'):
+            if response.status_code >= 400:
+                response.errors = serializer.loads_errors(response)
+            else:
+                response.content = serializer.loads(response)
+
+        return response
 
 
 class Backend:

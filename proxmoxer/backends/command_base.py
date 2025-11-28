@@ -41,6 +41,9 @@ class Response:
 
 
 class CommandBaseSession:
+
+    def upload_file_obj(self, file_obj, remote_path):
+        raise NotImplementedError()
     def __init__(
         self,
         service="PVE",
@@ -132,9 +135,6 @@ class CommandBaseSession:
         if stdout:
             return Response(stdout, status_code)
         return Response(stderr, status_code)
-
-    def upload_file_obj(self, file_obj, remote_path):
-        raise NotImplementedError()
 
 
 class JsonSimpleSerializer:
