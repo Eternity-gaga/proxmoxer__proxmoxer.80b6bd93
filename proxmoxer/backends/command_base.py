@@ -134,7 +134,27 @@ class CommandBaseSession:
         return Response(stderr, status_code)
 
     def upload_file_obj(self, file_obj, remote_path):
-        raise NotImplementedError()
+        """Upload a file object to the specified remote path on the Proxmox server.
+    
+        Args:
+            file_obj: File-like object to upload
+            remote_path: Destination path on the remote server
+        """
+        # Ensure the directory exists
+        dir_path = remote_path.rsplit('/', 1)[0]
+        self._exec(['mkdir', '-p', dir_path])
+    
+        # Read file content and upload
+        content = file_obj.read()
+        if isinstance(content, str):
+            content = content.encode('utf-8')
+    
+        # Use cat command to write content to remote file
+        cmd = ['sh', '-c', f'cat > {remote_path}']
+        if self.sudo:
+            cmd = ['sudo'] + cmd
+    
+        self._exec(cmd, stdin=content)
 
 
 class JsonSimpleSerializer:
@@ -152,15 +172,34 @@ class JsonSimpleSerializer:
 
 
 class CommandBaseBackend:
+
     def __init__(self):
-        self.session = None
-        self.target = None
+        """Initialize the command base backend"""
+        self._session = None
+        self._serializer = JsonSimpleSerializer()
 
     def get_session(self):
-        return self.session
+        """Get the command session
+        
+        Returns:
+            CommandBaseSession: The command session instance
+        """
+        if self._session is None:
+            self._session = CommandBaseSession()
+        return self._session
 
     def get_base_url(self):
+        """Get the base URL for the backend
+        
+        Returns:
+            str: Empty string as command backend doesn't use URLs
+        """
         return ""
 
     def get_serializer(self):
-        return JsonSimpleSerializer()
+        """Get the serializer for the backend
+        
+        Returns:
+            JsonSimpleSerializer: The JSON serializer instance
+        """
+        return self._serializer
