@@ -30,14 +30,15 @@ except ImportError:
 
 
 class Response:
+
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """Initialize a Response object with content and status code"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """Return string representation of the response including status code and content"""
+        return f"Response(status_code={self.status_code}, content={self.content})"
 
 
 class CommandBaseSession:
