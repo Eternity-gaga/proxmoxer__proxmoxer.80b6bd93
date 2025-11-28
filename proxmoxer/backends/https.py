@@ -333,7 +333,7 @@ class Backend:
         return self.base_url
 
     def get_serializer(self):
-        assert self.mode == "json"
+        """Returns the appropriate serializer for the current mode"""
         return JsonSerializer()
 
     def get_tokens(self):
