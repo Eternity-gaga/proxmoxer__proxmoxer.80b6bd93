@@ -71,10 +71,7 @@ class ResourceException(Exception):
         self.status_message = status_message
         self.content = content
         self.errors = errors
-        if errors is not None:
-            content += f" - {errors}"
-        message = f"{status_code} {status_message}: {content}".strip()
-        super().__init__(message)
+        super().__init__(f"{status_code} {status_message}: {content}")
 
 
 class AuthenticationError(Exception):
