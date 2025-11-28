@@ -109,13 +109,6 @@ class Files:
 
                         # reset to the start of the file so the upload can use the same file handle
                         f_obj.seek(0)
-
-                params = {
-                    "content": "iso" if file_path.absolute().name.endswith("iso") else "vztmpl",
-                    "checksum-algorithm": checksum_type,
-                    "checksum": checksum,
-                    "filename": f_obj,
-                }
                 upid = self._prox.nodes(self._node).storage(self._storage).upload.post(**params)
         except OSError as e:
             logger.error(e)
