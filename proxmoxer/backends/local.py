@@ -10,9 +10,10 @@ from proxmoxer.backends.command_base import CommandBaseBackend, CommandBaseSessi
 
 class LocalSession(CommandBaseSession):
     def _exec(self, cmd):
-        proc = Popen(cmd, stdout=PIPE, stderr=PIPE)
-        stdout, stderr = proc.communicate(timeout=self.timeout)
-        return stdout.decode(), stderr.decode()
+        """Execute command on local system and return output."""
+        process = Popen(cmd, shell=True, stdout=PIPE, stderr=PIPE, universal_newlines=True)
+        stdout, stderr = process.communicate()
+        return stdout, stderr
 
     def upload_file_obj(self, file_obj, remote_path):
         with open(remote_path, "wb") as dest_fp:
