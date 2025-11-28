@@ -89,13 +89,11 @@ class ProxmoxResource:
         return f"ProxmoxResource ({self._store.get('base_url')})"
 
     def __getattr__(self, item):
-        if item.startswith("_"):
-            raise AttributeError(item)
-
-        kwargs = self._store.copy()
-        kwargs["base_url"] = self.url_join(self._store["base_url"], item)
-
-        return ProxmoxResource(**kwargs)
+        """TODO: Implement this function"""
+        try:
+            return self._store[item]
+        except KeyError:
+            raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{item}'")
 
     def url_join(self, base, *args):
         scheme, netloc, path, query, fragment = urlparse.urlsplit(base)
