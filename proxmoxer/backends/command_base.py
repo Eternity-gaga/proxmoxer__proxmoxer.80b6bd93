@@ -30,14 +30,15 @@ except ImportError:
 
 
 class Response:
+
     def __init__(self, content, status_code):
-        self.status_code = status_code
+        """Initialize a Response object with content and status code"""
         self.content = content
-        self.text = str(content)
-        self.headers = {"content-type": "application/json"}
+        self.status_code = status_code
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """Return string representation of the response including status code and content"""
+        return f"Response(status_code={self.status_code}, content={self.content})"
 
 
 class CommandBaseSession:
@@ -65,10 +66,6 @@ class CommandBaseSession:
 
         # separate out qemu exec commands to split into multiple argument pairs (issue#89)
         data_command = None
-        if "/agent/exec" in url:
-            data_command = data.get("command")
-            if data_command is not None:
-                del data["command"]
 
         # for 'upload' call some workaround
         tmp_filename = ""
