@@ -37,7 +37,8 @@ class Response:
         self.headers = {"content-type": "application/json"}
 
     def __str__(self):
-        return f"Response ({self.status_code}) {self.content}"
+        """TODO: Implement this function"""
+        return f"Response: [status: {self.status_code}, content: {self.text}]"
 
 
 class CommandBaseSession:
