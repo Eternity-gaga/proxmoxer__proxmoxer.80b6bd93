@@ -54,14 +54,6 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
     # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
 
-    def __init__(self, username, password, otp=None, base_url="", **kwargs):
-        super().__init__(**kwargs)
-        self.base_url = base_url
-        self.username = username
-        self.pve_auth_ticket = ""
-
-        self._get_new_tokens(password=password, otp=otp)
-
     def _get_new_tokens(self, password=None, otp=None):
         if password is None:
             # refresh from existing (unexpired) ticket
@@ -93,11 +85,16 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self.pve_auth_ticket = response_data["ticket"]
         self.csrf_prevention_token = response_data["CSRFPreventionToken"]
 
+    def __init__(self, username, password, otp=None, base_url="", **kwargs):
+        super().__init__(**kwargs)
+        self.base_url = base_url
+        self.username = username
+        self.pve_auth_ticket = ""
+
+        self._get_new_tokens(password=password, otp=otp)
+
     def get_cookies(self):
         return cookiejar_from_dict({self.service + "AuthCookie": self.pve_auth_ticket})
-
-    def get_tokens(self):
-        return self.pve_auth_ticket, self.csrf_prevention_token
 
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
@@ -110,6 +107,9 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         if req.method != "GET":
             req.headers["CSRFPreventionToken"] = self.csrf_prevention_token
         return req
+
+    def get_tokens(self):
+        return self.pve_auth_ticket, self.csrf_prevention_token
 
 
 class ProxmoxHTTPApiTokenAuth(ProxmoxHTTPAuthBase):
