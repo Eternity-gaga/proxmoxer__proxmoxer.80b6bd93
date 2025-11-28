@@ -49,7 +49,7 @@ class ProxmoxHTTPAuthBase(AuthBase):
         self.cert = cert
 
 
-class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
+class ProxmoxHTTPAuth():
     # number of seconds between renewing access tickets (must be less than 7200 to function correctly)
     # if calls are made less frequently than 2 hrs, using the API token auth is recommended
     renew_age = 3600
@@ -101,7 +101,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
+        time_diff = time.monotonic() + self.birth_time
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
