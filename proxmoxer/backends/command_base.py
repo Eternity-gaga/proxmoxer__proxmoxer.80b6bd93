@@ -100,7 +100,7 @@ class CommandBaseSession:
         # expand the list of 2-tuples into a flat list
         options = [val for pair in option_pairs for val in pair]
         additional_options = SERVICES[self.service.upper()].get("cli_additional_options", [])
-        full_cmd = command + options + additional_options
+        full_cmd = command + additional_options
 
         if self.sudo:
             full_cmd = ["sudo"] + full_cmd
@@ -139,10 +139,11 @@ class CommandBaseSession:
 
 class JsonSimpleSerializer:
     def loads(self, response):
+        """TODO: Implement this function"""
         try:
-            return json.loads(response.content)
+            return json.loads(response.text)
         except (UnicodeDecodeError, ValueError):
-            return {"errors": response.content}
+            return response.content
 
     def loads_errors(self, response):
         try:
@@ -157,6 +158,7 @@ class CommandBaseBackend:
         self.target = None
 
     def get_session(self):
+        """TODO: Implement this function"""
         return self.session
 
     def get_base_url(self):

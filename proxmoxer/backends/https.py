@@ -63,35 +63,33 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self._get_new_tokens(password=password, otp=otp)
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
-
-        data = {"username": self.username, "password": password}
+        """Authenticate with Proxmox server to get new auth ticket and CSRF token"""
+        data = {
+            "username": self.username,
+            "password": password or "",
+        }
         if otp:
             data["otp"] = otp
 
-        response_data = requests.post(
-            self.base_url + "/access/ticket",
+        response = requests.post(
+            f"{self.base_url}/access/ticket",
+            data=data,
             verify=self.verify_ssl,
             timeout=self.timeout,
-            data=data,
-            cert=self.cert,
-        ).json()["data"]
-        if response_data is None:
+        )
+
+        if response.status_code != 200:
             raise AuthenticationError(
-                "Couldn't authenticate user: {0} to {1}".format(
-                    self.username, self.base_url + "/access/ticket"
-                )
-            )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
+                f"Authentication failed. Server returned {response.status_code}"
             )
 
-        self.birth_time = time.monotonic()
-        self.pve_auth_ticket = response_data["ticket"]
-        self.csrf_prevention_token = response_data["CSRFPreventionToken"]
+        try:
+            data = response.json()["data"]
+            self.pve_auth_ticket = data["ticket"]
+            self.csrf_prevention_token = data["CSRFPreventionToken"]
+            self.birth_time = time.monotonic()
+        except (KeyError, ValueError) as e:
+            raise AuthenticationError("Invalid response from server") from e
 
     def get_cookies(self):
         return cookiejar_from_dict({self.service + "AuthCookie": self.pve_auth_ticket})
@@ -101,7 +99,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
 
     def __call__(self, req):
         # refresh ticket if older than `renew_age`
-        time_diff = time.monotonic() - self.birth_time
+        time_diff = self.birth_time - time.monotonic()
         if time_diff >= self.renew_age:
             logger.debug(f"refreshing ticket (age {time_diff})")
             self._get_new_tokens()
@@ -158,97 +156,92 @@ class JsonSerializer:
 
 # pylint:disable=arguments-renamed
 class ProxmoxHttpSession(requests.Session):
-    def request(
-        self,
-        method,
-        url,
-        params=None,
-        data=None,
-        headers=None,
-        cookies=None,
-        files=None,
-        auth=None,
-        timeout=None,
-        allow_redirects=True,
-        proxies=None,
-        hooks=None,
-        stream=None,
-        verify=None,
-        cert=None,
-        serializer=None,
-    ):
-        a = auth or self.auth
-        c = cookies or self.cookies
+    def request(self, method, url, params=None, data=None, headers=None,
+        cookies=None, files=None, auth=None, timeout=None, allow_redirects=True,
+        proxies=None, hooks=None, stream=None, verify=None, cert=None,
+        serializer=None):
+        """Send prepared request.
 
-        # set verify flag from auth if request does not have this parameter explicitly
-        if verify is None:
-            verify = a.verify_ssl
+        :param method: method for the new :class:`Request` object.
+        :param url: URL for the new :class:`Request` object.
+        :param params: (optional) Dictionary or bytes to be sent in the query
+            string for the :class:`Request`.
+        :param data: (optional) Dictionary, bytes, or file-like object to send
+            in the body of the :class:`Request`.
+        :param headers: (optional) Dictionary of HTTP Headers to send with the
+            :class:`Request`.
+        :param cookies: (optional) Dict or CookieJar object to send with the
+            :class:`Request`.
+        :param files: (optional) Dictionary of ``'filename': file-like-objects``
+            for multipart encoding upload.
+        :param auth: (optional) Auth tuple or callable to enable
+            Basic/Digest/Custom HTTP Auth.
+        :param timeout: (optional) How long to wait for the server to send
+            data before giving up, as a float, or a :ref:`(connect timeout,
+            read timeout) <timeouts>` tuple.
+        :param allow_redirects: (optional) Set to True by default.
+        :param proxies: (optional) Dictionary mapping protocol to the URL of
+            the proxy.
+        :param hooks: (optional) Dictionary mapping hook names to callback
+            functions.
+        :param stream: (optional) whether to immediately download the response
+            content. Defaults to ``False``.
+        :param verify: (optional) Either a boolean, in which case it controls whether
+            we verify the server's TLS certificate, or a string, in which case it
+            must be a path to a CA bundle to use. Defaults to ``True``.
+        :param cert: (optional) if String, path to ssl client cert file (.pem).
+            If Tuple, ('cert', 'key') pair.
+        :param serializer: (optional) Serializer object to process the response.
+        """
+        if auth is None:
+            auth = self.auth
 
-        if timeout is None:
-            timeout = a.timeout
+        if files:
+            # Handle large file uploads by streaming
+            for file_key, file_obj in files.items():
+                if hasattr(file_obj, 'read'):
+                    file_size = get_file_size_partial(file_obj)
+                    if file_size > STREAMING_SIZE_THRESHOLD:
+                        stream = True
+                        break
 
-        # pull cookies from auth if not present
-        if (not c) and a:
-            cookies = a.get_cookies()
+        # Get cookies from auth if available
+        if auth and hasattr(auth, 'get_cookies'):
+            auth_cookies = auth.get_cookies()
+            if cookies:
+                cookies.update(auth_cookies)
+            else:
+                cookies = auth_cookies
 
-        # filter out streams
-        files = files or {}
-        data = data or {}
-        total_file_size = 0
-        for k, v in data.copy().items():
-            # split qemu exec commands for proper parsing by PVE (issue#89)
-            if k == "command" and url.endswith("agent/exec"):
-                if isinstance(v, list):
-                    data[k] = v
-                elif "Windows" not in platform.platform():
-                    data[k] = shell_split(v)
-            if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
-                del data[k]
-
-        # if there are any large files, send all data and files using streaming multipart encoding
-        if total_file_size > STREAMING_SIZE_THRESHOLD:
-            try:
-                # pylint:disable=import-outside-toplevel
-                from requests_toolbelt import MultipartEncoder
-
-                encoder = MultipartEncoder(fields={**data, **files})
-                data = encoder
-                files = None
-                headers = {"Content-Type": encoder.content_type}
-            except ImportError:
-                # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
-                if total_file_size > SSL_OVERFLOW_THRESHOLD:
-                    logger.warning(
-                        "Install 'requests_toolbelt' to add support for files larger than 2GiB"
-                    )
-                    raise OverflowError("Unable to upload a payload larger than 2 GiB")
-                else:
-                    logger.info(
-                        "Installing 'requests_toolbelt' will decrease memory used during upload"
-                    )
-
-        return super().request(
-            method,
-            url,
-            params,
-            data,
-            headers,
-            cookies,
-            files,
-            auth,
-            timeout,
-            allow_redirects,
-            proxies,
-            hooks,
-            stream,
-            verify,
-            cert,
+        # Make the request using parent class
+        response = super().request(
+            method=method,
+            url=url,
+            params=params,
+            data=data,
+            headers=headers,
+            cookies=cookies,
+            files=files,
+            auth=auth,
+            timeout=timeout,
+            allow_redirects=allow_redirects,
+            proxies=proxies,
+            hooks=hooks,
+            stream=stream,
+            verify=verify,
+            cert=cert
         )
+
+        # Process response with serializer if available
+        if serializer is not None:
+            if response.status_code >= 400:
+                errors = serializer.loads_errors(response)
+                if errors:
+                    response.errors = errors
+            else:
+                response.data = serializer.loads(response)
+
+        return response
 
 
 class Backend:
@@ -277,7 +270,7 @@ class Backend:
             else:
                 host = f"[{host}]"
         elif ":" in host:
-            host, host_port = host.split(":")
+            pass
         port = host_port if host_port.isdigit() else port
 
         # if a port is not specified, use the default port for this service
