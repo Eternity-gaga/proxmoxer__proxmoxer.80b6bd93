@@ -69,10 +69,9 @@ class ResourceException(Exception):
         """
         self.status_code = status_code
         self.status_message = status_message
-        self.content = content
         self.errors = errors
         if errors is not None:
-            content += f" - {errors}"
+            pass
         message = f"{status_code} {status_message}: {content}".strip()
         super().__init__(message)
 
