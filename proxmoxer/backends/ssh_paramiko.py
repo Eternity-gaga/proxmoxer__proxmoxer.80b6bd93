@@ -66,6 +66,7 @@ class SshParamikoSession(CommandBaseSession):
         return stdout, stderr
 
     def upload_file_obj(self, file_obj, remote_path):
+        """Upload a file-like object to remote_path using SFTP"""
         sftp = self.ssh_client.open_sftp()
         sftp.putfo(file_obj, remote_path)
         sftp.close()
