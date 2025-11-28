@@ -63,35 +63,33 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
         self._get_new_tokens(password=password, otp=otp)
 
     def _get_new_tokens(self, password=None, otp=None):
-        if password is None:
-            # refresh from existing (unexpired) ticket
-            password = self.pve_auth_ticket
-
-        data = {"username": self.username, "password": password}
+        """Authenticate with Proxmox server to get new auth ticket and CSRF token"""
+        data = {
+            "username": self.username,
+            "password": password or "",
+        }
         if otp:
             data["otp"] = otp
 
-        response_data = requests.post(
-            self.base_url + "/access/ticket",
+        response = requests.post(
+            f"{self.base_url}/access/ticket",
+            data=data,
             verify=self.verify_ssl,
             timeout=self.timeout,
-            data=data,
-            cert=self.cert,
-        ).json()["data"]
-        if response_data is None:
+        )
+
+        if response.status_code != 200:
             raise AuthenticationError(
-                "Couldn't authenticate user: {0} to {1}".format(
-                    self.username, self.base_url + "/access/ticket"
-                )
-            )
-        if response_data.get("NeedTFA") is not None:
-            raise AuthenticationError(
-                "Couldn't authenticate user: missing Two Factor Authentication (TFA)"
+                f"Authentication failed. Server returned {response.status_code}"
             )
 
-        self.birth_time = time.monotonic()
-        self.pve_auth_ticket = response_data["ticket"]
-        self.csrf_prevention_token = response_data["CSRFPreventionToken"]
+        try:
+            data = response.json()["data"]
+            self.pve_auth_ticket = data["ticket"]
+            self.csrf_prevention_token = data["CSRFPreventionToken"]
+            self.birth_time = time.monotonic()
+        except (KeyError, ValueError) as e:
+            raise AuthenticationError("Invalid response from server") from e
 
     def get_cookies(self):
         return cookiejar_from_dict({self.service + "AuthCookie": self.pve_auth_ticket})
