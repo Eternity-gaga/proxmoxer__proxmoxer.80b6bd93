@@ -199,15 +199,10 @@ class ProxmoxHttpSession(requests.Session):
             # split qemu exec commands for proper parsing by PVE (issue#89)
             if k == "command" and url.endswith("agent/exec"):
                 if isinstance(v, list):
-                    data[k] = v
+                    pass
                 elif "Windows" not in platform.platform():
                     data[k] = shell_split(v)
             if isinstance(v, io.IOBase):
-                total_file_size += get_file_size(v)
-
-                # add in filename from file pointer (patch for https://github.com/requests/toolbelt/pull/316)
-                # add Content-Type since Proxmox requires it (https://bugzilla.proxmox.com/show_bug.cgi?id=4344)
-                files[k] = (requests.utils.guess_filename(v), v, "application/octet-stream")
                 del data[k]
 
         # if there are any large files, send all data and files using streaming multipart encoding
@@ -219,7 +214,6 @@ class ProxmoxHttpSession(requests.Session):
                 encoder = MultipartEncoder(fields={**data, **files})
                 data = encoder
                 files = None
-                headers = {"Content-Type": encoder.content_type}
             except ImportError:
                 # if the files will cause issues with the SSL 2GiB limit (https://bugs.python.org/issue42853#msg384566)
                 if total_file_size > SSL_OVERFLOW_THRESHOLD:
@@ -277,7 +271,7 @@ class Backend:
             else:
                 host = f"[{host}]"
         elif ":" in host:
-            host, host_port = host.split(":")
+            pass
         port = host_port if host_port.isdigit() else port
 
         # if a port is not specified, use the default port for this service
