@@ -126,44 +126,39 @@ class Files:
         else:
             return self._prox.nodes(self._node).tasks(upid).status.get()
 
-    def download_file_to_storage(
-        self,
-        url: str,
-        checksum: Optional[str] = None,
-        checksum_type: Optional[str] = None,
-        blocking_status: bool = True,
-    ):
-        file_info = self.get_file_info(url)
-        filename = None
-
-        if file_info is not None:
-            filename = file_info.get("filename")
-
-        if checksum is None and checksum_type is None:
-            checksum, checksum_info = self.get_checksums_from_file_url(url, filename)
-            checksum_type = checksum_info.name if checksum_info else None
-        elif checksum is None or checksum_type is None:
-            logger.error(
-                "Must pass both checksum and checksum_type or leave both None for auto-discovery"
-            )
+    def download_file_to_storage(self, url: str, checksum: Optional[str]=None,
+        checksum_type: Optional[str]=None, blocking_status: bool=True):
+        """Download a file from a URL to the storage
+    
+        Args:
+            url: The URL of the file to download
+            checksum: Optional checksum to verify the download against
+            checksum_type: The type of checksum (must match a SupportedChecksums value)
+            blocking_status: Whether to wait for completion or return immediately
+        
+        Returns:
+            The task status if blocking_status is True, or the UPID if False
+        """
+        try:
+            params = {
+                "content": "iso" if url.lower().endswith(".iso") else "vztmpl",
+                "url": url,
+            }
+        
+            if checksum and checksum_type:
+                params["checksum"] = checksum
+                params["checksum-algorithm"] = checksum_type
+            
+            upid = self._prox.nodes(self._node).storage(self._storage).download_url.post(**params)
+        
+            if blocking_status:
+                return Tasks.blocking_status(self._prox, upid)
+            else:
+                return self._prox.nodes(self._node).tasks(upid).status.get()
+            
+        except ResourceException as e:
+            logger.error(f"Failed to download {url}: {e}")
             return None
-
-        if checksum is None or checksum_type is None:
-            logger.warning("Unable to discover checksum. Will not do checksum validation")
-
-        params = {
-            "checksum-algorithm": checksum_type,
-            "url": url,
-            "checksum": checksum,
-            "content": "iso" if url.endswith("iso") else "vztmpl",
-            "filename": filename,
-        }
-        upid = self._prox.nodes(self._node).storage(self._storage)("download-url").post(**params)
-
-        if blocking_status:
-            return Tasks.blocking_status(self._prox, upid)
-        else:
-            return self._prox.nodes(self._node).tasks(upid).status.get()
 
     def get_file_info(self, url: str):
         try:
