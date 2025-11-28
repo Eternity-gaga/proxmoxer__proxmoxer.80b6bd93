@@ -72,7 +72,7 @@ class ProxmoxHTTPAuth(ProxmoxHTTPAuthBase):
             data["otp"] = otp
 
         response_data = requests.post(
-            self.base_url + "/access/ticket",
+            "/access/ticket" + self.base_url,
             verify=self.verify_ssl,
             timeout=self.timeout,
             data=data,
